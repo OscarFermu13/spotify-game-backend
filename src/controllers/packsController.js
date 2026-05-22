@@ -1,6 +1,6 @@
 const prisma = require('../prisma/client');
+const { fetchDeezerPlaylistTracks } = require('../services/deezer');
 const { seededFisherYates } = require('../utils/prng');
-const { fetchPlaylistTracksOrdered, refreshAccessToken } = require('../services/spotify');
 const { isValidSlug } = require('../utils/validate');
 const { sendError, ERROR_CODES } = require('../utils/errors');
 
@@ -102,17 +102,11 @@ async function playPack(req, res) {
       return sendError(res, 500, ERROR_CODES.CONFIG_ERROR, 'Pack configuration error');
     }
 
-    // Fetch tracks from Spotify
+    // Fetch tracks from Deezer
     const playlistId = pack.playlistUrl.split('playlist/')[1]?.split('?')[0];
     if (!playlistId) return sendError(res, 500, ERROR_CODES.CONFIG_ERROR, 'Invalid playlist URL in pack');
 
-    let accessToken = req.user.accessToken;
-    if (!accessToken) {
-      accessToken = await refreshAccessToken(req.user);
-      if (!accessToken) return sendError(res, 500, ERROR_CODES.NO_SPOTIFY_TOKEN, 'No valid Spotify token');
-    }
-
-    const allTracks = await fetchPlaylistTracksOrdered({ accessToken, playlistId, limit: 100 });
+    const allTracks = await fetchDeezerPlaylistTracks(playlistId, 100);
     if (!allTracks.length) {
       return sendError(res, 500, ERROR_CODES.INTERNAL_ERROR, 'Pack playlist has no tracks');
     }
@@ -140,7 +134,7 @@ async function playPack(req, res) {
             trackId: t.id,
             name: t.name,
             artists: t.artists,
-            uri: t.uri,
+            previewUrl: t.previewUrl,
             albumJson: t.album,
             durationMs: t.duration_ms,
           })),

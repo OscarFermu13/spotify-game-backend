@@ -1,4 +1,4 @@
-const { refreshAccessToken, fetchPlaylistTracksOrdered } = require('../services/spotify');
+const { fetchDeezerPlaylistTracks } = require('../services/deezer');
 const { parsePlaylistId, fisherYatesShuffle } = require('../utils/helpers');
 const { isValidId } = require('../utils/validate');
 const { sendError, ERROR_CODES } = require('../utils/errors');
@@ -10,7 +10,6 @@ async function createSession(req, res) {
   try {
     const { playlistUrl, isPublic = true, count = 5, penalty } = req.body;
     if (!playlistUrl) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Missing playlistUrl');
-
 
     const parsedCount = parseInt(count, 10);
     if (isNaN(parsedCount) || parsedCount < 1 || parsedCount > 50) {
@@ -26,16 +25,10 @@ async function createSession(req, res) {
       return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'isPublic must be a boolean');
     }
 
-    let accessToken = req.user.accessToken;
-    if (!accessToken) {
-      accessToken = await refreshAccessToken(req.user);
-      if (!accessToken) return sendError(res, 401, ERROR_CODES.NO_SPOTIFY_TOKEN, 'No valid Spotify token');
-    }
-
     const playlistId = parsePlaylistId(playlistUrl);
     if (!playlistId) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Invalid playlist url');
 
-    const tracks = await fetchPlaylistTracksOrdered({ accessToken, playlistId, limit: 100 });
+    const tracks = await fetchDeezerPlaylistTracks(playlistId, 100);
     if (!tracks.length) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Playlist without tracks');
 
     const selected = fisherYatesShuffle([...tracks]).slice(0, parsedCount);
@@ -52,7 +45,7 @@ async function createSession(req, res) {
             trackId: t.id,
             name: t.name,
             artists: t.artists,
-            uri: t.uri,
+            previewUrl: t.previewUrl,
             albumJson: t.album,
             durationMs: t.duration_ms,
           })),
