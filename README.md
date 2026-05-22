@@ -1,50 +1,47 @@
-# SpotifyQuiz - Backend Server 🎵
+# Bandle - Backend Server 🎵
 
-> This repository contains the **backend** for SpotifyQuiz, a daily music guessing game inspired by Wordle. It handles Spotify OAuth, session management, game logic, leaderboards, and the daily challenge system. The React frontend lives in a separate repository.
+> This repository contains the **backend** for Bandle, a daily music guessing game. It handles email/password authentication, session management, game logic, leaderboards, and the daily challenge system using Deezer's public API. The React frontend lives in a separate repository.
 
 ## 🎮 Project Overview
 
-Players hear clips from songs and race to identify them as fast as possible. Every wrong guess or skipped track adds a time penalty. The server acts as a secure proxy between the browser and the Spotify Web API — no Spotify credentials ever reach the client.
+Players hear clips from songs and race to identify them as fast as possible. Every wrong guess or skipped track adds a time penalty.
 
-Three play modes are supported:
-- **Daily challenge** — the same 5 songs for every player worldwide, reshuffled each midnight UTC using a seeded PRNG. Results are shareable (Wordle-style emoji grid).
+Two play modes are supported:
+- **Daily challenge** — the same 5 songs for every player worldwide, reshuffled each midnight UTC using a seeded PRNG. Results are shareable.
 - **Packs** — curated thematic collections (90s Rock, Reggaeton, etc.) with a fresh random shuffle on each play.
-- **Free mode** — any Spotify playlist, with a shareable session link for multiplayer.
 
 ## ⚡ Key Engineering Features
 
-### 1. OAuth 2.0 Authorization Code Flow
+### 1. Email / Password Authentication
 
-Implemented strictly backend-side to protect user credentials.
+Users register with email, username and password. Passwords are hashed with **bcrypt** before storage. A signed **JWT** is issued as an HttpOnly cookie for stateless session management.
 
-- **Security:** The `CLIENT_SECRET` is never exposed to the browser. All token exchange and refresh logic happens server-side.
-- **CSRF protection:** A `state` parameter is generated per login attempt and validated via a short-lived `oauth_state` HttpOnly cookie before the callback is accepted.
-- **Token storage:** Access and refresh tokens are encrypted at rest using AES-256-GCM before being written to the database. The middleware decrypts them once per request into `req.user` — downstream services receive plaintext and never call `decrypt()` themselves.
-- **Session via JWT:** After authentication, a signed JWT is issued as an HttpOnly cookie for stateless session management. A `POST /auth/logout` endpoint clears it server-side.
+- `POST /auth/register` — create account, sets JWT cookie
+- `POST /auth/login` — log in, sets JWT cookie
+- `POST /auth/logout` — clears the JWT cookie
 
-### 2. Shared Game Sessions
+### 2. Deezer API Integration
 
-- **Session creation:** A user selects a playlist and track count. The server fetches, shuffles, and **freezes** the selection into a `GameSession`, so every player who joins plays the exact same songs.
+Track data is fetched server-side from the public Deezer API. The browser never calls Deezer directly — all playlist fetches go through the backend, which returns the already-processed track list with preview URLs.
+
+### 3. Shared Game Sessions
+
+- **Session creation:** A user selects a Deezer playlist and track count. The server fetches, shuffles, and **freezes** the selection into a `GameSession`, so every player who joins plays the exact same songs.
 - **Idempotent join:** `POST /api/session/:id/join` reuses an existing `Game` record if the user has already joined — it never creates duplicates regardless of how many times it is called.
 - **Per-user tracking:** Each participant gets their own `Game` record linked to the session, storing per-track results (`guessed`, `timeTaken`).
 - **Shareable link:** Each session generates a unique URL (`/session/:id`) that can be shared with other users.
 
-### 3. Daily Challenge System
+### 4. Daily Challenge System
 
 - **Deterministic shuffle:** Each day's track selection uses a seeded Fisher-Yates shuffle (Mulberry32 PRNG seeded from the date string). Every player in the world gets the same tracks in the same order.
 - **On-the-fly generation:** If no session exists for today (e.g. during development), `GET /api/daily` generates one automatically. In production, a cron job calls `POST /api/daily/generate` at 23:55 UTC to pre-generate the next day's session.
 - **One play per day:** The endpoint returns `alreadyCompleted: true` if the user has already finished today's session, so the frontend can block replays without a separate check.
 
-### 4. Pack System
+### 5. Pack System
 
 - **Catalogue management:** Packs are defined in the `Pack` table with fields for `tier` (`free` / `premium`), `price`, `currency`, and `isActive`. Access is tracked per user in `UserPack` with an optional `expiresAt` for time-limited access.
 - **Monetisation-ready:** `POST /api/packs/:slug/unlock` accepts a `paymentToken` body parameter. The Stripe verification step is stubbed with a clear `TODO` — plugging in the real check requires one function call.
 - **Fresh shuffle per play:** Unlike daily sessions, each pack play generates a new `GameSession` with a random seed so the track order is never the same twice.
-
-### 5. Spotify API Integration
-
-- **Proxy architecture:** The browser never calls Spotify directly. All playback commands, track searches, and playlist fetches go through `/api/spotify/*` endpoints, which add the user's token and forward the request.
-- **Automatic token refresh:** If a stored access token is expired, the server transparently refreshes it using the stored refresh token, re-encrypts the new access token, and persists it before retrying.
 
 ## 🛠️ Tech Stack
 
@@ -54,30 +51,27 @@ Implemented strictly backend-side to protect user credentials.
 | Framework | Express 4 |
 | Database | PostgreSQL (Supabase) |
 | ORM | Prisma 5 |
-| Auth | OAuth 2.0 Authorization Code + JWT (HttpOnly cookie) |
-| Crypto | Node `crypto` — AES-256-GCM |
-| Integration | Spotify Web API + Web Playback SDK (via proxy) |
+| Auth | bcrypt + JWT (HttpOnly cookie) |
+| Integration | Deezer public API |
 
 ## 📡 API Endpoints
 
 ### Auth
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/auth/login` | Redirects to Spotify authorisation. `?switch_account=true` forces account picker |
-| `GET` | `/auth/callback` | Exchanges code for tokens, issues JWT cookie |
+| `POST` | `/auth/register` | Create account (email + username + password), sets JWT cookie |
+| `POST` | `/auth/login` | Log in (email + password), sets JWT cookie |
 | `POST` | `/auth/logout` | Clears the JWT cookie server-side |
 
 ### User
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/me` | ✅ | Authenticated user profile |
-| `GET` | `/api/me/playlists` | ✅ | User's Spotify playlists |
-| `GET` | `/api/me/token` | ✅ | Fresh Spotify access token for the Web Playback SDK |
 
 ### Sessions
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/session/create` | ✅ | Create a shareable custom session from a playlist |
+| `POST` | `/api/session/create` | ✅ | Create a shareable custom session from a Deezer playlist |
 | `GET` | `/api/session/:id` | ✅ | Session metadata and frozen track list |
 | `POST` | `/api/session/:id/join` | ✅ | Join a session (idempotent) |
 
@@ -108,13 +102,6 @@ Implemented strictly backend-side to protect user credentials.
 | `GET` | `/api/leaderboard/game/:gameId` | ✅ | Track-by-track breakdown for a single completed game |
 | `GET` | `/api/leaderboard/me` | ✅ | Personal history and stats, segmented by source (daily / pack / custom) |
 
-### Spotify proxy
-| Method | Endpoint | Auth | Description |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/spotify/search` | ✅ | Track search |
-| `PUT` | `/api/spotify/play` | ✅ | Trigger playback on the SDK device |
-| `PUT` | `/api/spotify/pause` | ✅ | Pause playback |
-
 ## 🗄️ Data Model
 
 ```
@@ -124,9 +111,9 @@ Pack ──< GameSession
 User ──< UserPack >── Pack
 ```
 
-- **User** — Spotify identity + AES-256-GCM encrypted tokens
+- **User** — Email + bcrypt-hashed password
 - **GameSession** — A frozen, shareable set of tracks (`source`: `daily` | `pack` | `custom`)
-- **SessionTrack** — Tracks locked into a session with full metadata
+- **SessionTrack** — Tracks locked into a session with full metadata + `previewUrl`
 - **Game** — One user's run of a session
 - **GameTrack** — Per-track result (`guessed`, `skipped`, `timeTaken`)
 - **Pack** — Curated collection with `tier` (`free` / `premium`), `price`, and `isActive`
@@ -136,7 +123,6 @@ User ──< UserPack >── Pack
 
 ### Prerequisites
 - Node.js v18+
-- A [Spotify Developer App](https://developer.spotify.com/dashboard) (Client ID + Secret)
 - A PostgreSQL database
 
 ### Installation
@@ -150,21 +136,14 @@ npm install
 
 Create a `.env` file in the root:
 ```env
-SPOTIFY_CLIENT_ID=your_client_id
-SPOTIFY_CLIENT_SECRET=your_client_secret
-SPOTIFY_REDIRECT_URI=http://localhost:4000/auth/callback
-
 JWT_SECRET=a_long_random_secret_string
 DATABASE_URL=postgresql://user:password@host:5432/dbname
-
-# Generate with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-TOKEN_ENCRYPTION_KEY=64_hex_characters
 
 FRONTEND_URL=http://localhost:5173
 PORT=4000
 
-# Daily challenge
-DAILY_PLAYLIST_URL=https://open.spotify.com/playlist/37i9dQZEVXbMDoHDwVN2tF
+# Daily challenge — Deezer playlist URL
+DAILY_PLAYLIST_URL=https://deezer.com/playlist/your_playlist_id
 DAILY_TRACK_COUNT=5
 CRON_SECRET=a_random_secret_for_the_cron_endpoint
 ```

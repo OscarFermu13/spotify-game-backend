@@ -1,9 +1,7 @@
 process.env.JWT_SECRET = 'test-secret-for-jest';
-process.env.TOKEN_ENCRYPTION_KEY = 'a'.repeat(64);
 
 jest.mock('../../config', () => ({
   JWT_SECRET: 'test-secret-for-jest',
-  TOKEN_ENCRYPTION_KEY: 'a'.repeat(64),
 }));
 
 const { makeJwt, verifyJwt } = require('../../utils/jwt');

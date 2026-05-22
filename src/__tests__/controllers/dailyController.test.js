@@ -1,12 +1,8 @@
 jest.mock('../../config', () => ({
-    SPOTIFY_CLIENT_ID: 'test-client-id',
-    SPOTIFY_CLIENT_SECRET: 'test-client-secret',
-    SPOTIFY_REDIRECT_URI: 'http://localhost:4000/auth/callback',
     FRONTEND_URL: 'http://localhost:5173',
     JWT_SECRET: 'test-secret-for-jest',
-    TOKEN_ENCRYPTION_KEY: 'a'.repeat(64),
     CRON_SECRET: 'test-cron-secret',
-    DAILY_PLAYLIST_URL: 'https://open.spotify.com/playlist/testplaylistid',
+    DAILY_PLAYLIST_URL: 'https://deezer.com/playlist/testplaylistid',
     DAILY_TRACK_COUNT: 5,
 }));
 
