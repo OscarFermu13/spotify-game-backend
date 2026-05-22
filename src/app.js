@@ -6,12 +6,10 @@ const { FRONTEND_URL } = require('./config');
 const { sendError, ERROR_CODES } = require('./utils/errors');
 
 const authRoutes = require('./routes/auth');
-const playlistRoutes = require('./routes/playlist');
 const userRoutes = require('./routes/user');
 const gameRoutes = require('./routes/game');
 const sessionRoutes = require('./routes/session');
 const leaderboardRoutes = require('./routes/leaderboard');
-const spotifyRoutes = require('./routes/spotify');
 const dailyRoutes = require('./routes/daily');
 const packsRoutes = require('./routes/packs');
 
@@ -57,14 +55,12 @@ app.use(globalLimiter);
 
 // ── Rutas ────────────────────────────────────────────────────────────────────
 app.use('/auth', authLimiter, authRoutes);
-app.use('/api/spotify', spotifyRoutes);
 app.use('/api/daily', dailyRoutes);
 app.use('/api/session', sessionRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/packs', packsRoutes);
 app.use('/api/game', gameWriteLimiter, gameRoutes);
 app.use('/api/me', userRoutes);
-app.use('/api', playlistRoutes);
 
 // ── Manejo global de errores ─────────────────────────────────────────────────
 app.use((err, req, res, next) => {
