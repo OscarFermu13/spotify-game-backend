@@ -9,10 +9,9 @@ datasource db {
 
 model User {
   id           String   @id @default(cuid())
-  spotifyId    String   @unique
+  email        String   @unique
   displayName  String?
-  accessToken  String?
-  refreshToken String?
+  passwordHash String
 
   games      Game[]
   userPacks  UserPack[]
