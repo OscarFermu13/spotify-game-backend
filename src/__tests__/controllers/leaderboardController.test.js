@@ -41,7 +41,7 @@ function makeGlobalGame({ userId, trackCount = 5, totalTime = 30 } = {}) {
     return {
         ...makeGame({ userId: user.id, totalTime, completed: true }),
         totalTime,
-        user: { id: user.id, displayName: user.displayName, spotifyId: user.spotifyId },
+        user: { id: user.id, displayName: user.displayName },
         session: {
             tracks: Array.from({ length: trackCount }, (_, i) => ({ id: `cltrack${i}1234567890abcde` })),
         },
@@ -56,7 +56,7 @@ function makeSessionGame({ userId, totalTime = 30, guessed = 3 } = {}) {
     return {
         ...game,
         totalTime,
-        user: { id: user.id, displayName: user.displayName, spotifyId: user.spotifyId },
+        user: { id: user.id, displayName: user.displayName },
         tracks: Array.from({ length: guessed }, (_, i) => ({
             id: `clgametrack${i}234567890ab`,
             gameId: game.id,
@@ -102,7 +102,7 @@ function makeDetailedGame({ userId, isPublic = true, completed = true } = {}) {
     return {
         ...game,
         totalTime: 24,
-        user: { id: user.id, displayName: user.displayName, spotifyId: user.spotifyId },
+        user: { id: user.id, displayName: user.displayName },
         session: { ...session, tracks: sessionTracks },
         tracks: gameTracks,
     };

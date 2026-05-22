@@ -82,7 +82,7 @@ describe('authMiddleware', () => {
 
     it('acepta el token por header Authorization', async () => {
       prismaMock.user.findUnique.mockResolvedValue(user);
-      const token = makeJwt({ userId: user.id, spotifyId: user.spotifyId });
+      const token = makeJwt({ userId: user.id });
       const res = await request(app)
         .get('/protected')
         .set('Authorization', `Bearer ${token}`);
@@ -90,7 +90,7 @@ describe('authMiddleware', () => {
     });
 
     it('NO acepta el token por query string', async () => {
-      const token = makeJwt({ userId: user.id, spotifyId: user.spotifyId });
+      const token = makeJwt({ userId: user.id });
       const res = await request(app)
         .get(`/protected?token=${token}`);
       expect(res.status).toBe(401);

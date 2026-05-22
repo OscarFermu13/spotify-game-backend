@@ -1,13 +1,11 @@
-const { encrypt } = require('../../utils/tokenCrypto');
 const { makeJwt } = require('../../utils/jwt');
 
 function makeUser(overrides = {}) {
     return {
         id: 'cluser123456789abcdefgh',
-        spotifyId: 'spotify-user-123',
+        email: 'test@example.com',
         displayName: 'Test User',
-        accessToken: encrypt('fake-access-token'),
-        refreshToken: encrypt('fake-refresh-token'),
+        passwordHash: '$2b$10$hashedpassword', // bcrypt hash of "password123"
         createdAt: new Date(),
         ...overrides,
     };
@@ -59,7 +57,7 @@ function makeTrack(overrides = {}) {
 }
 
 function makeAuthCookie(user) {
-    const token = makeJwt({ userId: user.id, spotifyId: user.spotifyId });
+    const token = makeJwt({ userId: user.id });
     return `jwt=${token}`;
 }
 
