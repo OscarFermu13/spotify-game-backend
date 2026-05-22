@@ -1,5 +1,5 @@
 const prisma = require('../prisma/client');
-const { fetchPlaylistTracksOrdered, refreshAccessToken } = require('../services/spotify');
+const { fetchDeezerPlaylistTracks } = require('../services/deezer');
 const { seededFisherYates } = require('../utils/prng');
 const { DAILY_PLAYLIST_URL, DAILY_TRACK_COUNT, CRON_SECRET } = require('../config');
 const { sendError, ERROR_CODES } = require('../utils/errors');
@@ -92,24 +92,13 @@ async function generateDaily(req, res) {
 
 // ── Shared helper ─────────────────────────────────────────────────────────────
 async function generateDailySession(user, date) {
-  // Refresh token if needed
-  let accessToken = user.accessToken;
-  if (!accessToken) {
-    accessToken = await refreshAccessToken(user);
-    if (!accessToken) throw new Error('No valid Spotify token for daily generation');
-  }
-
   const playlistId = DAILY_PLAYLIST_URL.split('playlist/')[1]?.split('?')[0];
   if (!playlistId) throw new Error('Invalid DAILY_PLAYLIST_URL');
 
-  const allTracks = await fetchPlaylistTracksOrdered({
-    accessToken,
-    playlistId,
-    limit: 100,
-  });
+  const allTracks = await fetchDeezerPlaylistTracks(playlistId, 100);
 
   if (!allTracks.length) {
-    throw new Error(`Daily playlist ${playlistId} returned no tracks. Check DAILY_PLAYLIST_URL and token permissions.`);
+    throw new Error(`Daily playlist ${playlistId} returned no tracks. Check DAILY_PLAYLIST_URL.`);
   }
 
   // Use the date as a seed to get a deterministic shuffle for the day.
@@ -139,7 +128,7 @@ async function generateDailySession(user, date) {
           trackId: t.id,
           name: t.name,
           artists: t.artists,
-          uri: t.uri,
+          previewUrl: t.previewUrl,
           albumJson: t.album,
           durationMs: t.duration_ms,
         })),
