@@ -9,7 +9,7 @@ jest.mock('../../config', () => ({
 }));
 
 jest.mock('../../prisma/client', () => require('../mocks/prisma'));
-jest.mock('../../services/spotify');
+jest.mock('../../services/deezer');
 
 const request = require('supertest');
 const express = require('express');
@@ -17,7 +17,7 @@ const cookieParser = require('cookie-parser');
 const authMiddleware = require('../../middleware/authMiddleware');
 const { createSession, getSession, joinSession } = require('../../controllers/sessionController');
 const prismaMock = require('../mocks/prisma');
-const { fetchPlaylistTracksOrdered } = require('../../services/spotify');
+const { fetchDeezerPlaylistTracks } = require('../../services/deezer');
 const { makeUser, makeSession, makeGame, makeAuthCookie } = require('../mocks/factories');
 
 function makeApp() {
@@ -30,13 +30,13 @@ function makeApp() {
     return app;
 }
 
-// Tracks de ejemplo que devuelve el mock de Spotify
+// Tracks de ejemplo que devuelve el mock de Deezer
 const fakeTracks = [
-    { id: 'track-1', name: 'Song One', artists: 'Artist One', uri: 'spotify:track:aaaaaaaaaaaaaaaaaaaaaa', album: {}, duration_ms: 200000 },
-    { id: 'track-2', name: 'Song Two', artists: 'Artist Two', uri: 'spotify:track:bbbbbbbbbbbbbbbbbbbbbb', album: {}, duration_ms: 180000 },
-    { id: 'track-3', name: 'Song Three', artists: 'Artist Three', uri: 'spotify:track:cccccccccccccccccccccc', album: {}, duration_ms: 210000 },
-    { id: 'track-4', name: 'Song Four', artists: 'Artist Four', uri: 'spotify:track:dddddddddddddddddddddd', album: {}, duration_ms: 195000 },
-    { id: 'track-5', name: 'Song Five', artists: 'Artist Five', uri: 'spotify:track:eeeeeeeeeeeeeeeeeeeeee', album: {}, duration_ms: 220000 },
+    { id: 'track-1', name: 'Song One', artists: 'Artist One', previewUrl: 'https://cdns-preview-0.dzcdn.net/track-1.mp3', album: {}, duration_ms: 200000 },
+    { id: 'track-2', name: 'Song Two', artists: 'Artist Two', previewUrl: 'https://cdns-preview-1.dzcdn.net/track-2.mp3', album: {}, duration_ms: 180000 },
+    { id: 'track-3', name: 'Song Three', artists: 'Artist Three', previewUrl: 'https://cdns-preview-2.dzcdn.net/track-3.mp3', album: {}, duration_ms: 210000 },
+    { id: 'track-4', name: 'Song Four', artists: 'Artist Four', previewUrl: 'https://cdns-preview-3.dzcdn.net/track-4.mp3', album: {}, duration_ms: 195000 },
+    { id: 'track-5', name: 'Song Five', artists: 'Artist Five', previewUrl: 'https://cdns-preview-4.dzcdn.net/track-5.mp3', album: {}, duration_ms: 220000 },
 ];
 
 const fakeSessionWithTracks = (overrides = {}) => ({
@@ -67,7 +67,7 @@ describe('POST /api/session/create', () => {
 
     beforeEach(() => {
         prismaMock.user.findUnique.mockResolvedValue(user);
-        fetchPlaylistTracksOrdered.mockResolvedValue(fakeTracks);
+        fetchDeezerPlaylistTracks.mockResolvedValue(fakeTracks);
         prismaMock.gameSession.create.mockResolvedValue(fakeSessionWithTracks());
     });
 

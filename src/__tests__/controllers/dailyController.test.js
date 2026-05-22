@@ -11,7 +11,7 @@ jest.mock('../../config', () => ({
 }));
 
 jest.mock('../../prisma/client', () => require('../mocks/prisma'));
-jest.mock('../../services/spotify');
+jest.mock('../../services/deezer');
 
 const request = require('supertest');
 const express = require('express');
@@ -19,7 +19,7 @@ const cookieParser = require('cookie-parser');
 const authMiddleware = require('../../middleware/authMiddleware');
 const { getDaily, generateDaily } = require('../../controllers/dailyController');
 const prismaMock = require('../mocks/prisma');
-const { fetchPlaylistTracksOrdered } = require('../../services/spotify');
+const { fetchDeezerPlaylistTracks } = require('../../services/deezer');
 const { makeUser, makeSession, makeGame, makeAuthCookie } = require('../mocks/factories');
 
 function makeApp() {
@@ -35,7 +35,7 @@ const fakeTracks = Array.from({ length: 5 }, (_, i) => ({
     id: `track-${i + 1}`,
     name: `Song ${i + 1}`,
     artists: `Artist ${i + 1}`,
-    uri: `spotify:track:${'a'.repeat(22 - String(i).length)}${i}`,
+    previewUrl: `https://cdns-preview-${i}.dzcdn.net/track-${i + 1}.mp3`,
     album: { images: [] },
     duration_ms: 200000,
 }));
@@ -47,7 +47,7 @@ const fakeSessionTracks = fakeTracks.map((t, idx) => ({
     trackId: t.id,
     name: t.name,
     artists: t.artists,
-    uri: t.uri,
+    previewUrl: t.previewUrl,
     albumJson: t.album,
     durationMs: t.duration_ms,
 }));
@@ -160,7 +160,7 @@ describe('POST /api/daily/generate', () => {
     const tomorrowSession = makeDailySession();
 
     beforeEach(() => {
-        fetchPlaylistTracksOrdered.mockResolvedValue(fakeTracks);
+        fetchDeezerPlaylistTracks.mockResolvedValue(fakeTracks);
     });
 
     describe('autenticación del cron', () => {

@@ -9,7 +9,7 @@ jest.mock('../../config', () => ({
 }));
 
 jest.mock('../../prisma/client', () => require('../mocks/prisma'));
-jest.mock('../../services/spotify');
+jest.mock('../../services/deezer');
 
 const request = require('supertest');
 const express = require('express');
@@ -17,7 +17,7 @@ const cookieParser = require('cookie-parser');
 const authMiddleware = require('../../middleware/authMiddleware');
 const { listPacks, getPack, playPack, unlockPack } = require('../../controllers/packsController');
 const prismaMock = require('../mocks/prisma');
-const { fetchPlaylistTracksOrdered } = require('../../services/spotify');
+const { fetchDeezerPlaylistTracks } = require('../../services/deezer');
 const { makeUser, makeGame, makeAuthCookie } = require('../mocks/factories');
 
 prismaMock.pack = {
@@ -88,7 +88,7 @@ const fakeTracks = Array.from({ length: 5 }, (_, i) => ({
     id: `track-${i + 1}`,
     name: `Song ${i + 1}`,
     artists: `Artist ${i + 1}`,
-    uri: `spotify:track:${'a'.repeat(22 - String(i).length)}${i}`,
+    previewUrl: `https://cdns-preview-${i}.dzcdn.net/track-${i + 1}.mp3`,
     album: { images: [] },
     duration_ms: 200000,
 }));
@@ -200,7 +200,7 @@ describe('POST /api/packs/:slug/play', () => {
 
     beforeEach(() => {
         prismaMock.user.findUnique.mockResolvedValue(user);
-        fetchPlaylistTracksOrdered.mockResolvedValue(fakeTracks);
+        fetchDeezerPlaylistTracks.mockResolvedValue(fakeTracks);
         prismaMock.gameSession.create.mockResolvedValue({
             id: 'clsession12345678abcdef',
             tracks: fakeTracks.map((t, i) => ({ ...t, order: i })),
