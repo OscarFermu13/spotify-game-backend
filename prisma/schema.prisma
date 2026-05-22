@@ -45,9 +45,10 @@ model SessionTrack {
   order       Int
   trackId     String
   name        String
-  artists     String          
-  uri         String
-  albumJson   Json            
+  artists     String
+  uri         String?
+  previewUrl  String?
+  albumJson   Json
   durationMs  Int
 }
 
