@@ -12,7 +12,7 @@ async function getGlobalLeaderboard(req, res) {
         tracks: { some: {} }, // al menos 1 GameTrack
       },
       include: {
-        user: { select: { id: true, displayName: true, spotifyId: true } },
+        user: { select: { id: true, displayName: true, email: true } },
         session: { select: { tracks: { select: { id: true } } } },
       },
     });
@@ -27,7 +27,7 @@ async function getGlobalLeaderboard(req, res) {
       if (!byUser[uid]) {
         byUser[uid] = {
           userId: uid,
-          displayName: game.user.displayName || game.user.spotifyId,
+          displayName: game.user.displayName || game.user.email,
           games: [],
         };
       }
@@ -77,7 +77,7 @@ async function getSessionLeaderboard(req, res) {
     const games = await prisma.game.findMany({
       where: { sessionId: id, completed: true, totalTime: { not: null } },
       include: {
-        user: { select: { id: true, displayName: true, spotifyId: true } },
+        user: { select: { id: true, displayName: true, email: true } },
         tracks: true,
       },
       orderBy: { totalTime: 'asc' },
@@ -89,7 +89,7 @@ async function getSessionLeaderboard(req, res) {
         rank: idx + 1,
         gameId: g.id,
         userId: g.userId,
-        displayName: g.user.displayName || g.user.spotifyId,
+        displayName: g.user.displayName || g.user.email,
         totalTime: g.totalTime,
         guessed,
         total: session.tracks.length,
@@ -181,7 +181,7 @@ async function getGameDetail(req, res) {
     const game = await prisma.game.findUnique({
       where: { id: gameId },
       include: {
-        user: { select: { id: true, displayName: true, spotifyId: true } },
+        user: { select: { id: true, displayName: true, email: true } },
         session: {
           include: {
             tracks: { orderBy: { order: 'asc' } },
@@ -223,7 +223,7 @@ async function getGameDetail(req, res) {
     res.json({
       gameId: game.id,
       userId: game.userId,
-      displayName: game.user.displayName || game.user.spotifyId,
+      displayName: game.user.displayName || game.user.email,
       isCurrentUser: game.userId === req.user.id,
       totalTime: game.totalTime,
       guessed: tracks.filter((t) => t.guessed).length,
