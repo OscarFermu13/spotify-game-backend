@@ -1,11 +1,18 @@
 function parsePlaylistId(url) {
   try {
     const u = url.trim();
-    if (u.includes('playlist/')) {
-      return u.split('playlist/')[1].split('?')[0];
-    } else if (u.startsWith('spotify:playlist:')) {
+
+    if (u.includes('deezer.com/playlist/') || u.startsWith('deezer:playlist:')) {
+      return u.split('playlist/')[1]?.split('?')[0] || null;
+    }
+
+    if (u.includes('open.spotify.com/playlist/')) {
+      return u.split('playlist/')[1]?.split('?')[0] || null;
+    }
+    if (u.startsWith('spotify:playlist:')) {
       return u.split('spotify:playlist:')[1];
     }
+
     return null;
   } catch {
     return null;

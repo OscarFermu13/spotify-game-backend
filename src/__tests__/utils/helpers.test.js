@@ -20,8 +20,28 @@ describe('parsePlaylistId', () => {
     expect(parsePlaylistId(url)).toBe('37i9dQZEVXbMDoHDwVN2tF');
   });
 
+  it('parsea una URL estándar de Deezer', () => {
+    expect(parsePlaylistId('https://deezer.com/playlist/123456789')).toBe('123456789');
+  });
+
+  it('parsea una URL de Deezer con www', () => {
+    expect(parsePlaylistId('https://www.deezer.com/playlist/123456789')).toBe('123456789');
+  });
+
+  it('parsea una URL de Deezer con query params', () => {
+    expect(parsePlaylistId('https://deezer.com/playlist/123456789?utm_source=web')).toBe('123456789');
+  });
+
+  it('devuelve null para una URL de Deezer sin playlist/', () => {
+    expect(parsePlaylistId('https://deezer.com/track/123')).toBeNull();
+  });
+
   it('devuelve null para una URL sin playlist/', () => {
     expect(parsePlaylistId('https://open.spotify.com/track/abc')).toBeNull();
+  });
+
+  it('devuelve null para una URL desconocida con playlist/', () => {
+    expect(parsePlaylistId('https://example.com/playlist/123')).toBeNull();
   });
 
   it('devuelve null para una string vacía', () => {
