@@ -1,6 +1,5 @@
 const { verifyJwt } = require('../utils/jwt');
 const prisma = require('../prisma/client');
-const { decrypt } = require('../utils/tokenCrypto');
 const { sendError, ERROR_CODES } = require('../utils/errors');
 
 async function authMiddleware(req, res, next) {
@@ -15,11 +14,7 @@ async function authMiddleware(req, res, next) {
     const user = await prisma.user.findUnique({ where: { id: decoded.userId } });
     if (!user) return sendError(res, 401, ERROR_CODES.INVALID_USER, 'Invalid user');
 
-    req.user = {
-      ...user,
-      accessToken: user.accessToken ? decrypt(user.accessToken) : null,
-      refreshToken: user.refreshToken ? decrypt(user.refreshToken) : null,
-    };
+    req.user = user;
 
     next();
   } catch {
