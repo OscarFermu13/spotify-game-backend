@@ -32,7 +32,7 @@ async function register(req, res) {
   res.cookie('jwt', token, {
     httpOnly: true,
     secure: IS_PRODUCTION,
-    sameSite: IS_PRODUCTION ? 'none' : 'lax',
+    sameSite: 'lax',
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
@@ -66,7 +66,7 @@ async function login(req, res) {
   res.cookie('jwt', token, {
     httpOnly: true,
     secure: IS_PRODUCTION,
-    sameSite: IS_PRODUCTION ? 'none' : 'lax',
+    sameSite: 'lax',
     path: '/',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
@@ -80,11 +80,12 @@ async function login(req, res) {
 // ---------- POST /auth/logout ----------
 async function logout(req, res) {
   const isProduction = process.env.NODE_ENV === 'production';
-  res.clearCookie('jwt', {
+  res.cookie('jwt', token, {
     httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'none' : 'lax',
+    secure: IS_PRODUCTION,
+    sameSite: 'lax',
     path: '/',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
   });
   res.json({ ok: true });
 }
