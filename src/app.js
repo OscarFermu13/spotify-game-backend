@@ -1,4 +1,5 @@
 const express = require('express');
+const helmet = require('helmet');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
@@ -16,6 +17,7 @@ const packsRoutes = require('./routes/packs');
 
 const app = express();
 app.set('trust proxy', 1);
+app.use(helmet());
 app.use(express.json());
 app.use(cookieParser());
 app.use(cors({

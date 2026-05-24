@@ -11,18 +11,23 @@
   },
   "jest": {
     "testEnvironment": "node",
-    "testMatch": ["**/__tests__/**/*.test.js"],
-    "setupFiles": ["./src/__tests__/setup.js"]
+    "testMatch": [
+      "**/__tests__/**/*.test.js"
+    ],
+    "setupFiles": [
+      "./src/__tests__/setup.js"
+    ]
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
     "axios": "^1.11.0",
+    "bcrypt": "^5.1.1",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
     "dotenv": "^17.2.1",
-    "bcrypt": "^5.1.1",
     "express": "^4.21.2",
     "express-rate-limit": "^8.3.1",
+    "helmet": "^8.2.0",
     "jsonwebtoken": "^9.0.2",
     "prisma": "^5.22.0"
   },
