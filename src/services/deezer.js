@@ -1,24 +1,36 @@
 const axios = require('axios');
 
+const PAGE_SIZE = 100;
+
 async function fetchDeezerPlaylistTracks(playlistId, limit = 5) {
-  const url = `https://api.deezer.com/playlist/${playlistId}/tracks?limit=${limit}`;
+  const all = [];
 
-  const res = await axios.get(url);
+  let url = `https://api.deezer.com/playlist/${playlistId}/tracks?limit=${PAGE_SIZE}`;
 
-  const items = res.data?.data || [];
+  while (url && all.length < limit) {
+    const res = await axios.get(url);
+    const items = res.data?.data || [];
 
-  return items
-    .map((item) => ({
-      id: String(item.id),
-      name: item.title,
-      artists: item.artist?.name || 'Unknown',
-      previewUrl: item.preview || null,
-      album: item.album
-        ? { name: item.album.title, image: item.album.cover }
-        : null,
-      duration_ms: (item.duration || 0) * 1000,
-    }))
-    .filter((t) => t.previewUrl);
+    for (const item of items) {
+      if (all.length >= limit) break;
+      if (!item.preview) continue;
+
+      all.push({
+        id: String(item.id),
+        name: item.title,
+        artists: item.artist?.name || 'Unknown',
+        previewUrl: item.preview || null,
+        album: item.album
+          ? { name: item.album.title, image: item.album.cover }
+          : null,
+        duration_ms: (item.duration || 0) * 1000,
+      });
+    }
+
+    url = res.data?.next || null;
+  }
+
+  return all;
 }
 
 module.exports = { fetchDeezerPlaylistTracks };
