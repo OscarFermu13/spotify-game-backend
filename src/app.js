@@ -23,6 +23,25 @@ app.use(cors({
   credentials: true,
 }));
 
+// ── Health check ──────────────────────────────────────────────────────────────
+// Exento de rate limiting para que servicios de hosting (Render, etc.)
+// puedan verificar el estado sin ser bloqueados.
+
+const prisma = require('./prisma/client');
+
+app.get('/health', async (req, res) => {
+  const health = { status: 'ok', timestamp: new Date().toISOString() };
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    health.db = 'ok';
+  } catch {
+    health.status = 'degraded';
+    health.db = 'error';
+  }
+  const status = health.status === 'ok' ? 200 : 503;
+  res.status(status).json(health);
+});
+
 // ── Rate limiting ────────────────────────────────────────────────────────────
 
 // Límite global: protege todos los endpoints de abuso genérico
