@@ -21,7 +21,12 @@ async function fetchDeezerPlaylistTracks(playlistId, limit = 5) {
         artists: item.artist?.name || 'Unknown',
         previewUrl: item.preview || null,
         album: item.album
-          ? { name: item.album.title, image: item.album.cover }
+          ? {
+              cover_small: item.album.cover_small || item.album.cover,
+              cover_medium: item.album.cover_medium,
+              cover_big: item.album.cover_big,
+              release_date: item.album.release_date,
+            }
           : null,
         duration_ms: (item.duration || 0) * 1000,
       });
