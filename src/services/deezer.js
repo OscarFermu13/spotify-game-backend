@@ -7,16 +7,18 @@ async function fetchDeezerPlaylistTracks(playlistId, limit = 5) {
 
   const items = res.data?.data || [];
 
-  return items.map((item) => ({
-    id: String(item.id),
-    name: item.title,
-    artists: item.artist?.name || 'Unknown',
-    previewUrl: item.preview || null,
-    album: item.album
-      ? { name: item.album.title, image: item.album.cover }
-      : null,
-    duration_ms: (item.duration || 0) * 1000,
-  }));
+  return items
+    .map((item) => ({
+      id: String(item.id),
+      name: item.title,
+      artists: item.artist?.name || 'Unknown',
+      previewUrl: item.preview || null,
+      album: item.album
+        ? { name: item.album.title, image: item.album.cover }
+        : null,
+      duration_ms: (item.duration || 0) * 1000,
+    }))
+    .filter((t) => t.previewUrl);
 }
 
 module.exports = { fetchDeezerPlaylistTracks };
