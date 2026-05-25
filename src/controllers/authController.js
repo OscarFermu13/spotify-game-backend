@@ -79,13 +79,11 @@ async function login(req, res) {
 
 // ---------- POST /auth/logout ----------
 async function logout(req, res) {
-  const isProduction = process.env.NODE_ENV === 'production';
-  res.cookie('jwt', token, {
+  res.clearCookie('jwt', {
     httpOnly: true,
     secure: IS_PRODUCTION,
     sameSite: 'lax',
     path: '/',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
   });
   res.json({ ok: true });
 }
