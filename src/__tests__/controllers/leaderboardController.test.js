@@ -79,7 +79,6 @@ function makeDetailedGame({ userId, isPublic = true, completed = true } = {}) {
         trackId: `track-${i}`,
         name: `Song ${i}`,
         artists: `Artist ${i}`,
-        uri: `spotify:track:${'a'.repeat(22)}`,
         albumJson: { images: [{ url: 'https://example.com/cover.jpg' }] },
         durationMs: 200000,
     }));

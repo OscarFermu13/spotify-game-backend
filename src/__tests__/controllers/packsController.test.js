@@ -53,7 +53,7 @@ function makePack(overrides = {}) {
         name: 'Test Pack',
         description: 'A test pack',
         imageUrl: null,
-        playlistUrl: 'https://open.spotify.com/playlist/37i9dQZEVXbMDoHDwVN2tF',
+        playlistUrl: 'https://deezer.com/playlist/123456789',
         trackCount: 5,
         tier: 'free',
         price: null,

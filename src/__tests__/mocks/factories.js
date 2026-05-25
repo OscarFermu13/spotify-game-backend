@@ -14,7 +14,7 @@ function makeUser(overrides = {}) {
 function makeSession(overrides = {}) {
     return {
         id: 'clsession12345678abcdef',
-        playlistUrl: 'https://open.spotify.com/playlist/test',
+        playlistUrl: 'https://deezer.com/playlist/123456789',
         isPublic: true,
         penalty: 5,
         source: 'custom',
@@ -46,7 +46,7 @@ function makeTrack(overrides = {}) {
         id: 'cltrack123456789abcdefg',
         sessionId: 'clsession12345678abcdef',
         order: 0,
-        trackId: 'spotify-track-id-123456',
+        trackId: '123456789',
         name: 'Test Song',
         artists: 'Test Artist',
         previewUrl: 'https://cdns-preview-xx.dzcdn.net/stream/test.mp3',
