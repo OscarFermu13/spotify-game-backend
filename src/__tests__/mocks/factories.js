@@ -49,7 +49,7 @@ function makeTrack(overrides = {}) {
         trackId: 'spotify-track-id-123456',
         name: 'Test Song',
         artists: 'Test Artist',
-        uri: 'spotify:track:testtrackid1234567890ab',
+        previewUrl: 'https://cdns-preview-xx.dzcdn.net/stream/test.mp3',
         albumJson: { images: [{ url: 'https://example.com/cover.jpg' }] },
         durationMs: 200000,
         ...overrides,

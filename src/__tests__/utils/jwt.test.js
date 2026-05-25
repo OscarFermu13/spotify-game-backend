@@ -8,27 +8,25 @@ const { makeJwt, verifyJwt } = require('../../utils/jwt');
 
 describe('makeJwt', () => {
   it('devuelve una string con formato JWT (tres partes separadas por puntos)', () => {
-    const token = makeJwt({ userId: 'user-123', spotifyId: 'spotify-abc' });
+    const token = makeJwt({ userId: 'user-123' });
     const parts = token.split('.');
     expect(parts).toHaveLength(3);
   });
 
   it('incluye el payload en el token', () => {
-    const payload = { userId: 'user-123', spotifyId: 'spotify-abc' };
+    const payload = { userId: 'user-123' };
     const token = makeJwt(payload);
     const decoded = verifyJwt(token);
     expect(decoded.userId).toBe(payload.userId);
-    expect(decoded.spotifyId).toBe(payload.spotifyId);
   });
 });
 
 describe('verifyJwt', () => {
   it('verifica un token válido y devuelve el payload', () => {
-    const payload = { userId: 'abc', spotifyId: 'xyz' };
+    const payload = { userId: 'abc' };
     const token = makeJwt(payload);
     const decoded = verifyJwt(token);
     expect(decoded.userId).toBe('abc');
-    expect(decoded.spotifyId).toBe('xyz');
   });
 
   it('lanza error con un token manipulado', () => {
@@ -62,7 +60,7 @@ describe('verifyJwt', () => {
 
 describe('makeJwt → verifyJwt (round-trip)', () => {
   it('round-trip con userId estándar', () => {
-    const payload = { userId: 'cluser123', spotifyId: 'spotify456' };
+    const payload = { userId: 'cluser123' };
     expect(verifyJwt(makeJwt(payload)).userId).toBe(payload.userId);
   });
 });

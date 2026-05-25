@@ -37,7 +37,7 @@ const fakeTracks = [
 
 const fakeSessionWithTracks = (overrides = {}) => ({
     id: 'clsession12345678abcdef',
-    playlistUrl: 'https://open.spotify.com/playlist/37i9dQZEVXbMDoHDwVN2tF',
+    playlistUrl: 'https://deezer.com/playlist/123456789',
     isPublic: true,
     penalty: 5,
     ownerId: 'cluser123456789abcdefgh',
@@ -55,7 +55,7 @@ describe('POST /api/session/create', () => {
     const cookie = makeAuthCookie(user);
 
     const validPayload = {
-        playlistUrl: 'https://open.spotify.com/playlist/37i9dQZEVXbMDoHDwVN2tF',
+        playlistUrl: 'https://deezer.com/playlist/123456789',
         isPublic: true,
         count: 5,
         penalty: 5,
@@ -135,7 +135,7 @@ describe('POST /api/session/create', () => {
             const res = await request(app)
                 .post('/api/session/create')
                 .set('Cookie', cookie)
-                .send({ ...validPayload, playlistUrl: 'https://open.spotify.com/track/abc' });
+                .send({ ...validPayload, playlistUrl: 'https://example.com/track/abc' });
             expect(res.status).toBe(400);
             expect(res.body.code).toBe('INVALID_PAYLOAD');
         });
