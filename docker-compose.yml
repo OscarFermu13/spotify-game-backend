@@ -5,15 +5,15 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: spotifyquiz
-      POSTGRES_PASSWORD: spotifyquiz
-      POSTGRES_DB: spotifyquiz
+      POSTGRES_USER: melodiq
+      POSTGRES_PASSWORD: melodiq
+      POSTGRES_DB: melodiq
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U spotifyquiz -d spotifyquiz"]
+      test: ["CMD-SHELL", "pg_isready -U melodiq -d melodiq"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -23,7 +23,7 @@ services:
     build: .
     command: npx prisma migrate deploy
     environment:
-      DATABASE_URL: postgresql://spotifyquiz:spotifyquiz@db:5432/spotifyquiz
+      DATABASE_URL: postgresql://melodiq:melodiq@db:5432/melodiq
     depends_on:
       db:
         condition: service_healthy
@@ -38,7 +38,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 4000
-      DATABASE_URL: postgresql://spotifyquiz:spotifyquiz@db:5432/spotifyquiz
+      DATABASE_URL: postgresql://melodiq:melodiq@db:5432/melodiq
 
       JWT_SECRET: ${JWT_SECRET}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
