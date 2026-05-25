@@ -22,7 +22,7 @@ async function getDaily(req, res) {
     });
  
     if (!session) {
-      session = await generateDailySession(req.user, today);
+      session = await generateDailySession(req.user.id, today);
     }
  
     // Find any existing game for this user (completed or not)
@@ -82,7 +82,7 @@ async function generateDaily(req, res) {
     const owner = await prisma.user.findFirst({ orderBy: { createdAt: 'asc' } });
     if (!owner) return sendError(res, 500, ERROR_CODES.INTERNAL_ERROR, 'No users in DB');
 
-    const session = await generateDailySession(owner, tomorrow);
+    const session = await generateDailySession(owner.id, tomorrow);
     res.json({ sessionId: session.id, dailyDate: tomorrow });
   } catch (e) {
     console.error('generateDaily error:', e.message);
@@ -91,7 +91,7 @@ async function generateDaily(req, res) {
 }
 
 // ── Shared helper ─────────────────────────────────────────────────────────────
-async function generateDailySession(user, date) {
+async function generateDailySession(ownerId, date) {
   const playlistId = DAILY_PLAYLIST_URL.split('playlist/')[1]?.split('?')[0];
   if (!playlistId) throw new Error('Invalid DAILY_PLAYLIST_URL');
 
@@ -121,7 +121,7 @@ async function generateDailySession(user, date) {
       isPublic: true,
       source: 'daily',
       dailyDate: date,
-      ownerId: user.id,
+      ownerId,
       tracks: {
         create: selected.map((t, idx) => ({
           order: idx,
