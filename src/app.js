@@ -55,15 +55,6 @@ const globalLimiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 
-// Límite estricto para auth: previene fuerza bruta y abuso del flujo OAuth
-const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: 'Too many authentication attempts, please try again later.' },
-});
-
 // Límite para escrituras de juego: previene spam de resultados
 const gameWriteLimiter = rateLimit({
   windowMs: 60 * 1000, // 1 minuto
@@ -76,7 +67,7 @@ const gameWriteLimiter = rateLimit({
 app.use(globalLimiter);
 
 // ── Rutas ────────────────────────────────────────────────────────────────────
-app.use('/auth', authLimiter, authRoutes);
+app.use('/auth', authRoutes);
 app.use('/api/daily', dailyRoutes);
 app.use('/api/deezer', deezerRoutes);
 app.use('/api/session', sessionRoutes);
