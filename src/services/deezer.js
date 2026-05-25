@@ -22,6 +22,7 @@ async function fetchDeezerPlaylistTracks(playlistId, limit = 5) {
         previewUrl: item.preview || null,
         album: item.album
           ? {
+              id: item.album.id,
               cover_small: item.album.cover_small || item.album.cover,
               cover_medium: item.album.cover_medium,
               cover_big: item.album.cover_big,
@@ -33,6 +34,27 @@ async function fetchDeezerPlaylistTracks(playlistId, limit = 5) {
     }
 
     url = res.data?.next || null;
+  }
+
+  const missingRelease = all.filter((t) => t.album && !t.album.release_date);
+  if (missingRelease.length > 0) {
+    const seen = new Set();
+    const fetches = missingRelease
+      .filter((t) => {
+        const albumId = t.album.id;
+        if (!albumId || seen.has(albumId)) return false;
+        seen.add(albumId);
+        return true;
+      })
+      .map(async (t) => {
+        try {
+          const { data } = await axios.get(`https://api.deezer.com/album/${t.album.id}`);
+          t.album.release_date = data.release_date || null;
+        } catch {
+          t.album.release_date = null;
+        }
+      });
+    await Promise.all(fetches);
   }
 
   return all;
