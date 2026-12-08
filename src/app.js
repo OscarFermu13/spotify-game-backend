@@ -12,7 +12,7 @@ const gameRoutes = require('./routes/game');
 const sessionRoutes = require('./routes/session');
 const leaderboardRoutes = require('./routes/leaderboard');
 const dailyRoutes = require('./routes/daily');
-const deezerRoutes = require('./routes/deezer');
+const spotifyRoutes = require('./routes/spotify');
 const packsRoutes = require('./routes/packs');
 
 const app = express();
@@ -69,7 +69,7 @@ app.use(globalLimiter);
 // ── Rutas ────────────────────────────────────────────────────────────────────
 app.use('/auth', authRoutes);
 app.use('/api/daily', dailyRoutes);
-app.use('/api/deezer', deezerRoutes);
+app.use('/api/spotify', spotifyRoutes);
 app.use('/api/session', sessionRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
 app.use('/api/packs', packsRoutes);

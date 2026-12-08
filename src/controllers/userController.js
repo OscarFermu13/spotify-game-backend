@@ -1,13 +1,19 @@
 const prisma = require('../prisma/client');
+const spotify = require('../services/spotify');
+const { handleSpotifyError } = require('./spotifyController');
 const { sendError, ERROR_CODES } = require('../utils/errors');
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    displayName: user.displayName || null,
+    spotifyId: user.spotifyId || null,
+  };
+}
 
 // ── GET /api/me ──────────────────────────────────────────────────────────────
 async function getMe(req, res) {
-  res.json({
-    id: req.user.id,
-    email: req.user.email,
-    displayName: req.user.displayName || null,
-  });
+  res.json(publicUser(req.user));
 }
 
 // ── PATCH /api/me ────────────────────────────────────────────────────────────
@@ -27,11 +33,26 @@ async function updateMe(req, res) {
     data: { displayName: displayName?.trim() || null },
   });
 
-  res.json({
-    id: user.id,
-    email: user.email,
-    displayName: user.displayName || null,
-  });
+  res.json(publicUser(user));
 }
 
-module.exports = { getMe, updateMe };
+// ── GET /api/me/playlists ────────────────────────────────────────────────────
+async function getMyPlaylists(req, res) {
+  try {
+    res.json({ playlists: await spotify.fetchMyPlaylists(req.user) });
+  } catch (err) {
+    handleSpotifyError(err, res, 'Failed to fetch playlists');
+  }
+}
+
+// ── GET /api/me/token ────────────────────────────────────────────────────────
+// Token de acceso para el Web Playback SDK del navegador
+async function getAccessToken(req, res) {
+  try {
+    res.json({ accessToken: await spotify.getValidAccessToken(req.user) });
+  } catch (err) {
+    handleSpotifyError(err, res, 'Failed to get access token');
+  }
+}
+
+module.exports = { getMe, updateMe, getMyPlaylists, getAccessToken };

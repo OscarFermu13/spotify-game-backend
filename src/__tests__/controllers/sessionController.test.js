@@ -5,7 +5,10 @@ jest.mock('../../config', () => ({
 }));
 
 jest.mock('../../prisma/client', () => require('../mocks/prisma'));
-jest.mock('../../services/deezer');
+jest.mock('../../services/spotify', () => ({
+    ...jest.requireActual('../../services/spotify'),
+    fetchPlaylistTracks: jest.fn(),
+}));
 
 const request = require('supertest');
 const express = require('express');
@@ -13,7 +16,7 @@ const cookieParser = require('cookie-parser');
 const authMiddleware = require('../../middleware/authMiddleware');
 const { createSession, getSession, joinSession } = require('../../controllers/sessionController');
 const prismaMock = require('../mocks/prisma');
-const { fetchDeezerPlaylistTracks } = require('../../services/deezer');
+const { fetchPlaylistTracks } = require('../../services/spotify');
 const { makeUser, makeSession, makeGame, makeAuthCookie } = require('../mocks/factories');
 
 function makeApp() {
@@ -26,18 +29,18 @@ function makeApp() {
     return app;
 }
 
-// Tracks de ejemplo que devuelve el mock de Deezer
+// Tracks de ejemplo que devuelve el mock de Spotify
 const fakeTracks = [
-    { id: 'track-1', name: 'Song One', artists: 'Artist One', previewUrl: 'https://cdns-preview-0.dzcdn.net/track-1.mp3', album: {}, duration_ms: 200000 },
-    { id: 'track-2', name: 'Song Two', artists: 'Artist Two', previewUrl: 'https://cdns-preview-1.dzcdn.net/track-2.mp3', album: {}, duration_ms: 180000 },
-    { id: 'track-3', name: 'Song Three', artists: 'Artist Three', previewUrl: 'https://cdns-preview-2.dzcdn.net/track-3.mp3', album: {}, duration_ms: 210000 },
-    { id: 'track-4', name: 'Song Four', artists: 'Artist Four', previewUrl: 'https://cdns-preview-3.dzcdn.net/track-4.mp3', album: {}, duration_ms: 195000 },
-    { id: 'track-5', name: 'Song Five', artists: 'Artist Five', previewUrl: 'https://cdns-preview-4.dzcdn.net/track-5.mp3', album: {}, duration_ms: 220000 },
+    { id: 'track-1', name: 'Song One', artists: 'Artist One', uri: 'spotify:track:track-1', album: {}, duration_ms: 200000 },
+    { id: 'track-2', name: 'Song Two', artists: 'Artist Two', uri: 'spotify:track:track-2', album: {}, duration_ms: 180000 },
+    { id: 'track-3', name: 'Song Three', artists: 'Artist Three', uri: 'spotify:track:track-3', album: {}, duration_ms: 210000 },
+    { id: 'track-4', name: 'Song Four', artists: 'Artist Four', uri: 'spotify:track:track-4', album: {}, duration_ms: 195000 },
+    { id: 'track-5', name: 'Song Five', artists: 'Artist Five', uri: 'spotify:track:track-5', album: {}, duration_ms: 220000 },
 ];
 
 const fakeSessionWithTracks = (overrides = {}) => ({
     id: 'clsession12345678abcdef',
-    playlistUrl: 'https://deezer.com/playlist/123456789',
+    playlistUrl: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
     isPublic: true,
     penalty: 5,
     ownerId: 'cluser123456789abcdefgh',
@@ -55,7 +58,7 @@ describe('POST /api/session/create', () => {
     const cookie = makeAuthCookie(user);
 
     const validPayload = {
-        playlistUrl: 'https://deezer.com/playlist/123456789',
+        playlistUrl: 'https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M',
         isPublic: true,
         count: 5,
         penalty: 5,
@@ -63,7 +66,7 @@ describe('POST /api/session/create', () => {
 
     beforeEach(() => {
         prismaMock.user.findUnique.mockResolvedValue(user);
-        fetchDeezerPlaylistTracks.mockResolvedValue(fakeTracks);
+        fetchPlaylistTracks.mockResolvedValue(fakeTracks);
         prismaMock.gameSession.create.mockResolvedValue(fakeSessionWithTracks());
     });
 
@@ -159,6 +162,36 @@ describe('POST /api/session/create', () => {
                 .set('Cookie', cookie)
                 .send(validPayload);
             expect(res.body.shareUrl).toContain('http://localhost:5173');
+        });
+    });
+
+    describe('errores de Spotify', () => {
+        it('devuelve 403 si la playlist no es del usuario', async () => {
+            const err = new Error('Only playlists you own or collaborate on can be used');
+            Object.assign(err, { status: 403, code: 'ACCESS_DENIED', isSpotifyError: true });
+            fetchPlaylistTracks.mockRejectedValue(err);
+            const res = await request(app)
+                .post('/api/session/create')
+                .set('Cookie', cookie)
+                .send(validPayload);
+            expect(res.status).toBe(403);
+            expect(res.body.code).toBe('ACCESS_DENIED');
+        });
+
+        it('devuelve 400 si la playlist no tiene canciones', async () => {
+            fetchPlaylistTracks.mockResolvedValue([]);
+            const res = await request(app)
+                .post('/api/session/create')
+                .set('Cookie', cookie)
+                .send(validPayload);
+            expect(res.status).toBe(400);
+        });
+
+        it('guarda en la sesión las canciones de la playlist', async () => {
+            await request(app).post('/api/session/create').set('Cookie', cookie).send({ ...validPayload, count: 3 });
+            const created = prismaMock.gameSession.create.mock.calls[0][0].data.tracks.create;
+            expect(created).toHaveLength(3);
+            expect(fakeTracks.map((t) => t.id)).toContain(created[0].trackId);
         });
     });
 

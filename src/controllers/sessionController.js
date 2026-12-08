@@ -1,5 +1,6 @@
-const { fetchDeezerPlaylistTracks } = require('../services/deezer');
-const { parsePlaylistId, fisherYatesShuffle } = require('../utils/helpers');
+const { fetchPlaylistTracks, parseSpotifyPlaylistId } = require('../services/spotify');
+const { handleSpotifyError } = require('./spotifyController');
+const { fisherYatesShuffle } = require('../utils/helpers');
 const { isValidId } = require('../utils/validate');
 const { sendError, ERROR_CODES } = require('../utils/errors');
 const { FRONTEND_URL } = require('../config');
@@ -25,10 +26,15 @@ async function createSession(req, res) {
       return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'isPublic must be a boolean');
     }
 
-    const playlistId = parsePlaylistId(playlistUrl);
-    if (!playlistId) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Invalid playlist url');
+    const playlistId = parseSpotifyPlaylistId(playlistUrl);
+    if (!playlistId) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Invalid Spotify playlist url');
 
-    const tracks = await fetchDeezerPlaylistTracks(playlistId, 100);
+    let tracks;
+    try {
+      tracks = await fetchPlaylistTracks(req.user, playlistId);
+    } catch (err) {
+      return handleSpotifyError(err, res, 'Failed to fetch playlist');
+    }
     if (!tracks.length) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Playlist without tracks');
 
     const selected = fisherYatesShuffle([...tracks]).slice(0, parsedCount);
@@ -45,7 +51,6 @@ async function createSession(req, res) {
             trackId: t.id,
             name: t.name,
             artists: t.artists,
-            previewUrl: t.previewUrl,
             albumJson: t.album,
             durationMs: t.duration_ms,
           })),

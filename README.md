@@ -1,6 +1,6 @@
 # Bandle - Backend Server 🎵
 
-> This repository contains the **backend** for Bandle, a daily music guessing game. It handles email/password authentication, session management, game logic, leaderboards, and the daily challenge system using Deezer's public API. The React frontend lives in a separate repository.
+> This repository contains the **backend** for Bandle, a daily music guessing game. It handles Spotify OAuth login, session management, game logic, leaderboards and Spotify playback control. The daily challenge and packs still use Deezer's public API and are currently hidden in the frontend. The React frontend lives in a separate repository.
 
 ## 🎮 Project Overview
 
@@ -12,21 +12,27 @@ Two play modes are supported:
 
 ## ⚡ Key Engineering Features
 
-### 1. Email / Password Authentication
+### 1. Spotify OAuth
 
-Users register with email, username and password. Passwords are hashed with **bcrypt** before storage. A signed **JWT** is issued as an HttpOnly cookie for stateless session management.
+Users log in with Spotify (Authorization Code flow with a CSRF `state` cookie). Access and refresh tokens are stored **AES-256-GCM encrypted** together with their expiry, and refreshed automatically. A signed **JWT** is issued as an HttpOnly cookie.
 
-- `POST /auth/register` — create account, sets JWT cookie
-- `POST /auth/login` — log in, sets JWT cookie
+- `GET /auth/login` — redirects to Spotify
+- `GET /auth/callback` — exchanges the code, upserts the user, sets the JWT cookie
 - `POST /auth/logout` — clears the JWT cookie
 
-### 2. Deezer API Integration
+**Spotify Development Mode limits (since Feb 2026):** the app owner needs Premium, only users added in the dashboard can log in, and playlist tracks are only returned for playlists the user **owns or collaborates on**. Playback through the Web Playback SDK needs Premium.
 
-Track data is fetched server-side from the public Deezer API. The browser never calls Deezer directly — all playlist fetches go through the backend, which returns the already-processed track list with preview URLs.
+The frontend proxies `/auth` and `/api` (Vercel rewrites / Vite proxy), so `SPOTIFY_REDIRECT_URI` must point at the **frontend** origin, e.g. `https://your-app.vercel.app/auth/callback` or `http://127.0.0.1:5173/auth/callback` locally (Spotify rejects `localhost`).
+
+### 2. Spotify Web API
+
+All Spotify calls go through `src/services/spotify.js`: the user's playlists (`/me/playlists`, filtered to owned/collaborative), playlist tracks (`/playlists/{id}/items`), search, and playback (`/me/player/play` / `pause`). Tracks are normalised to the album shape the frontend uses (`cover_small` / `cover_medium` / `cover_big`, `release_date`).
+
+Playback targets the browser's Web Playback SDK device; without a `device_id` (mobile) it falls back to the user's active Spotify Connect device.
 
 ### 3. Shared Game Sessions
 
-- **Session creation:** A user selects a Deezer playlist and track count. The server fetches, shuffles, and **freezes** the selection into a `GameSession`, so every player who joins plays the exact same songs.
+- **Session creation:** A user selects one of their Spotify playlists and track count. The server fetches, shuffles, and **freezes** the selection into a `GameSession`, so every player who joins plays the exact same songs.
 - **Idempotent join:** `POST /api/session/:id/join` reuses an existing `Game` record if the user has already joined — it never creates duplicates regardless of how many times it is called.
 - **Per-user tracking:** Each participant gets their own `Game` record linked to the session, storing per-track results (`guessed`, `timeTaken`).
 - **Shareable link:** Each session generates a unique URL (`/session/:id`) that can be shared with other users.
@@ -51,27 +57,36 @@ Track data is fetched server-side from the public Deezer API. The browser never 
 | Framework | Express 4 |
 | Database | PostgreSQL (Supabase) |
 | ORM | Prisma 5 |
-| Auth | bcrypt + JWT (HttpOnly cookie) |
-| Integration | Deezer public API |
+| Auth | Spotify OAuth + JWT (HttpOnly cookie) |
+| Integration | Spotify Web API (Deezer for daily/packs) |
 
 ## 📡 API Endpoints
 
 ### Auth
 | Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `POST` | `/auth/register` | Create account (email + username + password), sets JWT cookie |
-| `POST` | `/auth/login` | Log in (email + password), sets JWT cookie |
+| `GET` | `/auth/login` | Redirect to Spotify authorisation |
+| `GET` | `/auth/callback` | OAuth callback, sets JWT cookie |
 | `POST` | `/auth/logout` | Clears the JWT cookie server-side |
 
 ### User
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/me` | ✅ | Authenticated user profile |
+| `GET` | `/api/me/playlists` | ✅ | Your own and collaborative Spotify playlists |
+| `GET` | `/api/me/token` | ✅ | Fresh access token for the Web Playback SDK |
+
+### Spotify
+| Method | Endpoint | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/spotify/search?q=` | ✅ | Track search for guesses |
+| `PUT` | `/api/spotify/play` | ✅ | Play `uri` (optional `device_id`, `position_ms`) |
+| `PUT` | `/api/spotify/pause` | ✅ | Pause playback |
 
 ### Sessions
 | Method | Endpoint | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/session/create` | ✅ | Create a shareable custom session from a Deezer playlist |
+| `POST` | `/api/session/create` | ✅ | Create a shareable custom session from one of your Spotify playlists |
 | `GET` | `/api/session/:id` | ✅ | Session metadata and frozen track list |
 | `POST` | `/api/session/:id/join` | ✅ | Join a session (idempotent) |
 
@@ -111,7 +126,7 @@ Pack ──< GameSession
 User ──< UserPack >── Pack
 ```
 
-- **User** — Email + bcrypt-hashed password
+- **User** — Spotify id + encrypted tokens (legacy email/password users are kept)
 - **GameSession** — A frozen, shareable set of tracks (`source`: `daily` | `pack` | `custom`)
 - **SessionTrack** — Tracks locked into a session with full metadata + `previewUrl`
 - **Game** — One user's run of a session
@@ -134,19 +149,7 @@ npm install
 
 ### Configuration
 
-Create a `.env` file in the root:
-```env
-JWT_SECRET=a_long_random_secret_string
-DATABASE_URL=postgresql://user:password@host:5432/dbname
-
-FRONTEND_URL=http://localhost:5173
-PORT=4000
-
-# Daily challenge — Deezer playlist URL
-DAILY_PLAYLIST_URL=https://deezer.com/playlist/your_playlist_id
-DAILY_TRACK_COUNT=5
-CRON_SECRET=a_random_secret_for_the_cron_endpoint
-```
+Copy `.env.example` to `.env` and fill in the values (Spotify client id/secret, redirect URI, `TOKEN_ENCRYPTION_KEY`, `JWT_SECRET`, `DATABASE_URL`, `CRON_SECRET`).
 
 ### Database setup
 ```bash
