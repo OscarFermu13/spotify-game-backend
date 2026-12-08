@@ -29,6 +29,10 @@ jobs:
         env:
           NODE_ENV: test
           JWT_SECRET: test-secret-for-ci
+          SPOTIFY_CLIENT_ID: test-client-id
+          SPOTIFY_CLIENT_SECRET: test-client-secret
+          SPOTIFY_REDIRECT_URI: http://127.0.0.1:5173/auth/callback
+          TOKEN_ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
           FRONTEND_URL: http://localhost:5173
           DATABASE_URL: postgresql://test:test@localhost:5432/test
           CRON_SECRET: test-cron-secret

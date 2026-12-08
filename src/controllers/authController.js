@@ -1,91 +1,89 @@
-const bcrypt = require('bcrypt');
+const crypto = require('crypto');
+const axios = require('axios');
 const { makeJwt } = require('../utils/jwt');
 const { sendError, ERROR_CODES } = require('../utils/errors');
 const prisma = require('../prisma/client');
-const { IS_PRODUCTION } = require('../config');
+const { exchangeCode, tokenFields } = require('../services/spotify');
+const { SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI, FRONTEND_URL, IS_PRODUCTION } = require('../config');
 
-// ---------- POST /auth/register ----------
-async function register(req, res) {
-  const { email, username, password } = req.body;
+// El frontend hace de proxy de /auth y /api (vercel.json / vite), así que las
+// cookies son del mismo sitio y basta con SameSite=Lax.
+const cookieOpts = {
+  httpOnly: true,
+  secure: IS_PRODUCTION,
+  sameSite: 'lax',
+  path: '/',
+};
 
-  if (!email || !username || !password) {
-    return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Email, username and password are required');
-  }
+const SCOPES = [
+  'streaming',                   // Web Playback SDK
+  'user-read-email',             // requerido por el SDK
+  'user-read-private',           // requerido por el SDK
+  'playlist-read-private',
+  'playlist-read-collaborative',
+  'user-modify-playback-state',
+  'user-read-playback-state',
+].join(' ');
 
-  if (password.length < 6) {
-    return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Password must be at least 6 characters');
-  }
+// ---------- GET /auth/login ----------
+function login(req, res) {
+  const state = crypto.randomBytes(16).toString('hex');
+  res.cookie('oauth_state', state, { ...cookieOpts, maxAge: 10 * 60 * 1000 });
 
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (existing) {
-    return sendError(res, 409, ERROR_CODES.INVALID_PAYLOAD, 'Email already registered');
-  }
-
-  const passwordHash = await bcrypt.hash(password, 10);
-
-  const user = await prisma.user.create({
-    data: { email, displayName: username, passwordHash },
+  const params = new URLSearchParams({
+    response_type: 'code',
+    client_id: SPOTIFY_CLIENT_ID,
+    scope: SCOPES,
+    redirect_uri: SPOTIFY_REDIRECT_URI,
+    state,
   });
+  if (req.query.switch_account === 'true') params.set('show_dialog', 'true');
 
-  const token = makeJwt({ userId: user.id });
-
-  res.cookie('jwt', token, {
-    httpOnly: true,
-    secure: IS_PRODUCTION,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  res.status(201).json({
-    ok: true,
-    user: { id: user.id, email: user.email, displayName: user.displayName },
-  });
+  res.redirect(`https://accounts.spotify.com/authorize?${params.toString()}`);
 }
 
-// ---------- POST /auth/login ----------
-async function login(req, res) {
-  const { email, password } = req.body;
+// ---------- GET /auth/callback ----------
+async function callback(req, res) {
+  const { code, state, error } = req.query;
+  const storedState = req.cookies?.oauth_state;
+  res.clearCookie('oauth_state', cookieOpts);
 
-  if (!email || !password) {
-    return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Email and password are required');
+  if (error) {
+    // El usuario canceló o la app no le tiene en la lista de usuarios permitidos
+    return res.redirect(`${FRONTEND_URL}/?login_error=${encodeURIComponent(error)}`);
   }
-
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    return sendError(res, 401, ERROR_CODES.UNAUTHORIZED, 'Invalid email or password');
+  if (!state || !storedState || state !== storedState) {
+    return sendError(res, 403, ERROR_CODES.INVALID_STATE, 'OAuth state mismatch');
   }
+  if (!code) return sendError(res, 400, ERROR_CODES.INVALID_QUERY, 'No authorization code received');
 
-  const valid = await bcrypt.compare(password, user.passwordHash);
-  if (!valid) {
-    return sendError(res, 401, ERROR_CODES.UNAUTHORIZED, 'Invalid email or password');
+  try {
+    const tokenData = await exchangeCode(code, SPOTIFY_REDIRECT_URI);
+    const me = await axios.get('https://api.spotify.com/v1/me', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+
+    const spotifyId = me.data.id;
+    const fields = tokenFields(tokenData);
+
+    const user = await prisma.user.upsert({
+      where: { spotifyId },
+      update: fields,
+      create: { spotifyId, displayName: me.data.display_name || spotifyId, ...fields },
+    });
+
+    res.cookie('jwt', makeJwt({ userId: user.id }), { ...cookieOpts, maxAge: 7 * 24 * 60 * 60 * 1000 });
+    res.redirect(FRONTEND_URL);
+  } catch (err) {
+    console.error('Auth callback error:', err.response?.data || err.message);
+    res.redirect(`${FRONTEND_URL}/?login_error=auth_failed`);
   }
-
-  const token = makeJwt({ userId: user.id });
-
-  res.cookie('jwt', token, {
-    httpOnly: true,
-    secure: IS_PRODUCTION,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  res.json({
-    ok: true,
-    user: { id: user.id, email: user.email, displayName: user.displayName },
-  });
 }
 
 // ---------- POST /auth/logout ----------
-async function logout(req, res) {
-  res.clearCookie('jwt', {
-    httpOnly: true,
-    secure: IS_PRODUCTION,
-    sameSite: 'lax',
-    path: '/',
-  });
+function logout(req, res) {
+  res.clearCookie('jwt', cookieOpts);
   res.json({ ok: true });
 }
 
-module.exports = { register, login, logout };
+module.exports = { login, callback, logout };

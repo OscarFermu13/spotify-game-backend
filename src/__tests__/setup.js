@@ -1,3 +1,7 @@
+process.env.TOKEN_ENCRYPTION_KEY = 'a'.repeat(64);
+process.env.SPOTIFY_CLIENT_ID = 'test-client-id';
+process.env.SPOTIFY_CLIENT_SECRET = 'test-client-secret';
+process.env.SPOTIFY_REDIRECT_URI = 'http://127.0.0.1:5173/auth/callback';
 process.env.JWT_SECRET = 'test-secret-for-jest';
 process.env.FRONTEND_URL = 'http://localhost:5173';
 process.env.CRON_SECRET = 'test-cron-secret';

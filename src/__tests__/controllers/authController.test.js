@@ -1,195 +1,117 @@
-jest.mock('../../config', () => ({
-    JWT_SECRET: 'test-secret-for-jest',
-    IS_PRODUCTION: false,
-}));
-
 jest.mock('../../prisma/client', () => require('../mocks/prisma'));
-jest.mock('bcrypt');
+jest.mock('axios');
 
 const request = require('supertest');
-const bcrypt = require('bcrypt');
+const axios = require('axios');
 const express = require('express');
 const cookieParser = require('cookie-parser');
-const { register, login, logout } = require('../../controllers/authController');
+const { login, callback, logout } = require('../../controllers/authController');
 const prismaMock = require('../mocks/prisma');
 const { makeUser } = require('../mocks/factories');
+const { decrypt } = require('../../utils/tokenCrypto');
 
 function makeApp() {
     const app = express();
     app.use(express.json());
     app.use(cookieParser());
-    app.post('/auth/register', register);
-    app.post('/auth/login', login);
+    app.get('/auth/login', login);
+    app.get('/auth/callback', callback);
     app.post('/auth/logout', logout);
     return app;
 }
 
-// ── POST /auth/register ────────────────────────────────────
+const app = makeApp();
 
-describe('POST /auth/register', () => {
-    const app = makeApp();
+beforeEach(() => jest.clearAllMocks());
 
-    it('devuelve 400 si falta email', async () => {
-        const res = await request(app)
-            .post('/auth/register')
-            .send({ username: 'testuser', password: 'password123' });
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PAYLOAD');
+describe('GET /auth/login', () => {
+    it('redirige a accounts.spotify.com con client_id, redirect_uri y scopes', async () => {
+        const res = await request(app).get('/auth/login');
+        expect(res.status).toBe(302);
+        const url = new URL(res.headers.location);
+        expect(url.origin + url.pathname).toBe('https://accounts.spotify.com/authorize');
+        expect(url.searchParams.get('client_id')).toBe('test-client-id');
+        expect(url.searchParams.get('redirect_uri')).toBe('http://127.0.0.1:5173/auth/callback');
+        expect(url.searchParams.get('scope')).toContain('streaming');
+        expect(url.searchParams.get('scope')).toContain('playlist-read-private');
     });
 
-    it('devuelve 400 si falta username', async () => {
-        const res = await request(app)
-            .post('/auth/register')
-            .send({ email: 'test@example.com', password: 'password123' });
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PAYLOAD');
+    it('establece la cookie oauth_state con el mismo state de la URL', async () => {
+        const res = await request(app).get('/auth/login');
+        const state = new URL(res.headers.location).searchParams.get('state');
+        expect(res.headers['set-cookie'].some((c) => c.startsWith(`oauth_state=${state}`))).toBe(true);
     });
 
-    it('devuelve 400 si falta password', async () => {
-        const res = await request(app)
-            .post('/auth/register')
-            .send({ email: 'test@example.com', username: 'testuser' });
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PAYLOAD');
+    it('incluye show_dialog sólo con switch_account=true', async () => {
+        const withSwitch = await request(app).get('/auth/login?switch_account=true');
+        const without = await request(app).get('/auth/login');
+        expect(withSwitch.headers.location).toContain('show_dialog=true');
+        expect(without.headers.location).not.toContain('show_dialog');
     });
+});
 
-    it('devuelve 400 si password es menor de 6 caracteres', async () => {
-        const res = await request(app)
-            .post('/auth/register')
-            .send({ email: 'test@example.com', username: 'testuser', password: '12345' });
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PAYLOAD');
-    });
-
-    it('devuelve 409 si el email ya está registrado', async () => {
-        const existingUser = makeUser();
-        prismaMock.user.findUnique.mockResolvedValue(existingUser);
-
-        const res = await request(app)
-            .post('/auth/register')
-            .send({ email: existingUser.email, username: 'testuser', password: 'password123' });
-        expect(res.status).toBe(409);
-        expect(res.body.code).toBe('INVALID_PAYLOAD');
-    });
-
-    it('devuelve 201 con user data y setea cookie jwt', async () => {
-        const newUser = makeUser({
-            email: 'new@example.com',
-            displayName: 'newuser',
-            passwordHash: '$2b$10$fakehash',
+describe('GET /auth/callback', () => {
+    beforeEach(() => {
+        axios.post.mockResolvedValue({
+            data: { access_token: 'access-abc', refresh_token: 'refresh-xyz', expires_in: 3600 },
         });
-        prismaMock.user.findUnique.mockResolvedValue(null);
-        bcrypt.hash.mockResolvedValue('$2b$10$fakehash');
-        prismaMock.user.create.mockResolvedValue(newUser);
-
-        const res = await request(app)
-            .post('/auth/register')
-            .send({ email: 'new@example.com', username: 'newuser', password: 'password123' });
-
-        expect(res.status).toBe(201);
-        expect(res.body.ok).toBe(true);
-        expect(res.body.user.email).toBe('new@example.com');
-        expect(res.body.user.displayName).toBe('newuser');
-
-        const cookies = res.headers['set-cookie'] || [];
-        expect(cookies.some((c) => c.startsWith('jwt='))).toBe(true);
+        axios.get.mockResolvedValue({ data: { id: 'spotify-user-1', display_name: 'Óscar' } });
+        prismaMock.user.upsert.mockResolvedValue(makeUser({ spotifyId: 'spotify-user-1' }));
     });
 
-    it('hashea la contraseña antes de guardar', async () => {
-        prismaMock.user.findUnique.mockResolvedValue(null);
-        bcrypt.hash.mockResolvedValue('$2b$10$mockedhash');
-        prismaMock.user.create.mockResolvedValue(makeUser({ email: 'hash@example.com' }));
+    it('devuelve 403 si el state no coincide con la cookie', async () => {
+        const res = await request(app)
+            .get('/auth/callback?code=abc&state=wrong')
+            .set('Cookie', 'oauth_state=expected');
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('INVALID_STATE');
+    });
 
-        await request(app)
-            .post('/auth/register')
-            .send({ email: 'hash@example.com', username: 'hashuser', password: 'mysecret123' });
+    it('devuelve 403 si no hay cookie oauth_state', async () => {
+        const res = await request(app).get('/auth/callback?code=abc&state=s1');
+        expect(res.status).toBe(403);
+    });
 
-        expect(bcrypt.hash).toHaveBeenCalledWith('mysecret123', 10);
-        expect(prismaMock.user.create).toHaveBeenCalledWith(
-            expect.objectContaining({
-                data: expect.objectContaining({ passwordHash: '$2b$10$mockedhash' }),
-            })
-        );
+    it('redirige al frontend con login_error si Spotify devuelve error', async () => {
+        const res = await request(app).get('/auth/callback?error=access_denied&state=s1');
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe('http://localhost:5173/?login_error=access_denied');
+    });
+
+    it('guarda tokens cifrados, pone la cookie jwt y redirige al frontend', async () => {
+        const res = await request(app)
+            .get('/auth/callback?code=abc&state=s1')
+            .set('Cookie', 'oauth_state=s1');
+
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe('http://localhost:5173');
+        expect(res.headers['set-cookie'].some((c) => c.startsWith('jwt='))).toBe(true);
+
+        const args = prismaMock.user.upsert.mock.calls[0][0];
+        expect(args.where).toEqual({ spotifyId: 'spotify-user-1' });
+        expect(args.create.displayName).toBe('Óscar');
+        expect(args.update.accessToken).not.toBe('access-abc');
+        expect(decrypt(args.update.accessToken)).toBe('access-abc');
+        expect(decrypt(args.update.refreshToken)).toBe('refresh-xyz');
+        expect(args.update.tokenExpiresAt.getTime()).toBeGreaterThan(Date.now());
+        // No sobrescribe un displayName personalizado al volver a entrar
+        expect(args.update.displayName).toBeUndefined();
+    });
+
+    it('redirige con login_error si falla el intercambio del code', async () => {
+        axios.post.mockRejectedValue(new Error('boom'));
+        const res = await request(app)
+            .get('/auth/callback?code=abc&state=s1')
+            .set('Cookie', 'oauth_state=s1');
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toContain('login_error=auth_failed');
     });
 });
-
-// ── POST /auth/login ───────────────────────────────────────
-
-describe('POST /auth/login', () => {
-    const app = makeApp();
-    const user = makeUser();
-
-    it('devuelve 400 si falta email', async () => {
-        const res = await request(app)
-            .post('/auth/login')
-            .send({ password: 'password123' });
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PAYLOAD');
-    });
-
-    it('devuelve 400 si falta password', async () => {
-        const res = await request(app)
-            .post('/auth/login')
-            .send({ email: 'test@example.com' });
-        expect(res.status).toBe(400);
-        expect(res.body.code).toBe('INVALID_PAYLOAD');
-    });
-
-    it('devuelve 401 si el usuario no existe', async () => {
-        prismaMock.user.findUnique.mockResolvedValue(null);
-
-        const res = await request(app)
-            .post('/auth/login')
-            .send({ email: 'nonexistent@example.com', password: 'password123' });
-        expect(res.status).toBe(401);
-        expect(res.body.code).toBe('UNAUTHORIZED');
-    });
-
-    it('devuelve 401 si la contraseña es incorrecta', async () => {
-        prismaMock.user.findUnique.mockResolvedValue(user);
-        bcrypt.compare.mockResolvedValue(false);
-
-        const res = await request(app)
-            .post('/auth/login')
-            .send({ email: user.email, password: 'wrongpassword' });
-        expect(res.status).toBe(401);
-        expect(res.body.code).toBe('UNAUTHORIZED');
-    });
-
-    it('devuelve 200 con user data y setea cookie jwt si las credenciales son válidas', async () => {
-        prismaMock.user.findUnique.mockResolvedValue(user);
-        bcrypt.compare.mockResolvedValue(true);
-
-        const res = await request(app)
-            .post('/auth/login')
-            .send({ email: user.email, password: 'password123' });
-
-        expect(res.status).toBe(200);
-        expect(res.body.ok).toBe(true);
-        expect(res.body.user.email).toBe(user.email);
-        expect(res.body.user.displayName).toBe(user.displayName);
-
-        const cookies = res.headers['set-cookie'] || [];
-        expect(cookies.some((c) => c.startsWith('jwt='))).toBe(true);
-    });
-});
-
-// ── POST /auth/logout ────────────────────────────────────────
 
 describe('POST /auth/logout', () => {
-    const app = makeApp();
-
-    it('devuelve 200 con ok: true', async () => {
-        const res = await request(app).post('/auth/logout');
-        expect(res.status).toBe(200);
-        expect(res.body.ok).toBe(true);
-    });
-
     it('limpia la cookie jwt', async () => {
         const res = await request(app).post('/auth/logout');
-        const cookies = res.headers['set-cookie'] || [];
-        const jwtCookie = cookies.find((c) => c.startsWith('jwt='));
-        expect(jwtCookie).toBeDefined();
-        expect(jwtCookie).toMatch(/Max-Age=0|Expires=.*1970/);
+        expect(res.status).toBe(200);
+        expect(res.headers['set-cookie'].some((c) => c.startsWith('jwt=;'))).toBe(true);
     });
 });
