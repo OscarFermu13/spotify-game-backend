@@ -12,6 +12,10 @@ async function register(req, res) {
     return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Email, username and password are required');
   }
 
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Invalid email format');
+  }
+
   if (password.length < 6) {
     return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Password must be at least 6 characters');
   }
@@ -49,6 +53,10 @@ async function login(req, res) {
 
   if (!email || !password) {
     return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Email and password are required');
+  }
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Invalid email format');
   }
 
   const user = await prisma.user.findUnique({ where: { email } });

@@ -53,6 +53,14 @@ describe('POST /auth/register', () => {
         expect(res.body.code).toBe('INVALID_PAYLOAD');
     });
 
+    it('devuelve 400 si email tiene formato inválido', async () => {
+        const res = await request(app)
+            .post('/auth/register')
+            .send({ email: 'not-an-email', username: 'testuser', password: 'password123' });
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_PAYLOAD');
+    });
+
     it('devuelve 400 si password es menor de 6 caracteres', async () => {
         const res = await request(app)
             .post('/auth/register')
@@ -131,6 +139,14 @@ describe('POST /auth/login', () => {
         const res = await request(app)
             .post('/auth/login')
             .send({ email: 'test@example.com' });
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('INVALID_PAYLOAD');
+    });
+
+    it('devuelve 400 si email tiene formato inválido en login', async () => {
+        const res = await request(app)
+            .post('/auth/login')
+            .send({ email: 'not-an-email', password: 'password123' });
         expect(res.status).toBe(400);
         expect(res.body.code).toBe('INVALID_PAYLOAD');
     });
