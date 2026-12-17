@@ -34,6 +34,9 @@ model GameSession {
   owner       User     @relation("SessionOwner", fields: [ownerId], references: [id])
   source      String   @default("custom")
   mode        String   @default("classic") // "classic" | "clues"
+  // Modo pistas: duración de los dos fragmentos, en segundos
+  clipShortSec Int     @default(5)
+  clipLongSec  Int     @default(10)
   dailyDate   DateTime? @db.Date
   tracks SessionTrack[]
   games  Game[]

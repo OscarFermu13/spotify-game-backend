@@ -56,6 +56,15 @@ describe('pickClipStart', () => {
         expect(pickClipStart([{ ms: null, text: 'x' }], 200_000, null)).toBe(70_000);
         expect(pickClipStart(null, 100_000, null)).toBe(35_000);
     });
+
+    it('deja sitio para el fragmento largo de la partida', () => {
+        const late = [{ ms: 175_000, text: 'Una línea casi al final' }];
+        expect(pickClipStart(late, 200_000, null, 10_000)).toBe(174_700);
+        // Con 30 s no cabe desde ahí: vuelve al 35 %
+        expect(pickClipStart(late, 200_000, null, 30_000)).toBe(70_000);
+        // Canción corta: ni el 35 % deja sitio
+        expect(pickClipStart(null, 40_000, null, 30_000)).toBe(8_000);
+    });
 });
 
 describe('fetchLyrics', () => {

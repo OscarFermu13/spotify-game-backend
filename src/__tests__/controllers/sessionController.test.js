@@ -192,6 +192,28 @@ describe('POST /api/session/create', () => {
             const t = data.tracks.create[0];
             expect(t).toMatchObject({ lyricLine: `letra ${t.trackId}`, clipStartMs: 1000, titleHint: `pista ${t.trackId}` });
         });
+
+        it('guarda la duración de los fragmentos y la usa al preparar las pistas', async () => {
+            buildClues.mockResolvedValue({});
+            const res = await request(app).post('/api/session/create').set('Cookie', cookie)
+                .send({ ...validPayload, mode: 'clues', clipShortSec: 2, clipLongSec: 15 });
+            expect(res.status).toBe(200);
+            expect(prismaMock.gameSession.create.mock.calls[0][0].data).toMatchObject({ clipShortSec: 2, clipLongSec: 15 });
+            expect(buildClues).toHaveBeenLastCalledWith(expect.any(Array), 15_000);
+        });
+
+        it('por defecto los fragmentos son de 5 y 10 s', async () => {
+            buildClues.mockResolvedValue({});
+            await request(app).post('/api/session/create').set('Cookie', cookie).send({ ...validPayload, mode: 'clues' });
+            expect(prismaMock.gameSession.create.mock.calls[0][0].data).toMatchObject({ clipShortSec: 5, clipLongSec: 10 });
+        });
+
+        it.each([[0, 10], [5, 31], [10, 5], [5, 5], [2.5, 10], ['5', 10]])('rechaza fragmentos de %p y %p s', async (clipShortSec, clipLongSec) => {
+            const res = await request(app).post('/api/session/create').set('Cookie', cookie)
+                .send({ ...validPayload, mode: 'clues', clipShortSec, clipLongSec });
+            expect(res.status).toBe(400);
+            expect(prismaMock.gameSession.create).not.toHaveBeenCalled();
+        });
     });
 
     describe('errores de Spotify', () => {
