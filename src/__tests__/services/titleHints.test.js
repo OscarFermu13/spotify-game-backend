@@ -33,7 +33,7 @@ describe('generateTitleHints', () => {
         expect(hints).toEqual({ t1: 'Permiso para asesinar', t2: 'Una chica de la calle' });
         const params = mockParse.mock.calls[0][0];
         expect(params.model).toBe('claude-haiku-5-5');
-        expect(params.output_config.effort).toBe('low');
+        expect(params.output_config.effort).toBe('medium');
         expect(JSON.parse(params.messages[0].content)[0]).toEqual({ id: 't1', title: 'Licencia para matar', artist: 'Artista' });
     });
 
@@ -43,6 +43,37 @@ describe('generateTitleHints', () => {
             parsed_output: { hints: [{ id: 't1', hint: 'licencia para matar' }, { id: 't2', hint: '  ' }] },
         });
         expect(await generateTitleHints(tracks)).toEqual({});
+    });
+
+    it('vuelve a pedir sólo las pistas que repiten palabras del título', async () => {
+        mockParse
+            .mockResolvedValueOnce({
+                stop_reason: 'end_turn',
+                parsed_output: { hints: [
+                    { id: 't1', language: 'Spanish', hint: 'Licencia para asesinar' },
+                    { id: 't2', language: 'English', hint: 'A street girl' },
+                ] },
+            })
+            .mockResolvedValueOnce({
+                stop_reason: 'end_turn',
+                parsed_output: { hints: [{ id: 't1', language: 'Spanish', hint: 'Permiso para asesinar' }] },
+            });
+
+        const hints = await generateTitleHints(tracks);
+
+        expect(hints).toEqual({ t1: 'Permiso para asesinar', t2: 'A street girl' });
+        const retry = mockParse.mock.calls[1][0].messages[0].content;
+        expect(JSON.parse(retry.split('\n\n')[0]).map((t) => t.id)).toEqual(['t1']);
+        expect(retry).toContain('reuses licencia');
+    });
+
+    it('descarta la pista si al reintentar sigue repitiendo palabras', async () => {
+        mockParse.mockResolvedValue({
+            stop_reason: 'end_turn',
+            parsed_output: { hints: [{ id: 't1', language: 'Spanish', hint: 'Licencia para asesinar' }] },
+        });
+        expect(await generateTitleHints(tracks)).toEqual({});
+        expect(mockParse).toHaveBeenCalledTimes(2);
     });
 
     it('devuelve {} si el modelo rechaza la petición', async () => {
