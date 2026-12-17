@@ -5,6 +5,7 @@ jest.mock('../../config', () => ({
 }));
 
 jest.mock('../../prisma/client', () => require('../mocks/prisma'));
+jest.mock('../../services/clues', () => ({ buildClues: jest.fn() }));
 jest.mock('../../services/spotify', () => ({
     ...jest.requireActual('../../services/spotify'),
     fetchPlaylistTracks: jest.fn(),
@@ -17,6 +18,7 @@ const authMiddleware = require('../../middleware/authMiddleware');
 const { createSession, getSession, joinSession } = require('../../controllers/sessionController');
 const prismaMock = require('../mocks/prisma');
 const { fetchPlaylistTracks } = require('../../services/spotify');
+const { buildClues } = require('../../services/clues');
 const { makeUser, makeSession, makeGame, makeAuthCookie } = require('../mocks/factories');
 
 function makeApp() {
@@ -162,6 +164,33 @@ describe('POST /api/session/create', () => {
                 .set('Cookie', cookie)
                 .send(validPayload);
             expect(res.body.shareUrl).toContain('http://localhost:5173');
+        });
+    });
+
+    describe('modo', () => {
+        beforeEach(() => buildClues.mockReset());
+
+        it('devuelve 400 con un modo desconocido', async () => {
+            const res = await request(app).post('/api/session/create').set('Cookie', cookie).send({ ...validPayload, mode: 'hard' });
+            expect(res.status).toBe(400);
+        });
+
+        it('modo clásico no prepara pistas', async () => {
+            await request(app).post('/api/session/create').set('Cookie', cookie).send(validPayload);
+            expect(buildClues).not.toHaveBeenCalled();
+            expect(prismaMock.gameSession.create.mock.calls[0][0].data.mode).toBe('classic');
+        });
+
+        it('modo pistas guarda letra, fragmento y pista del título en cada canción', async () => {
+            buildClues.mockImplementation(async (tracks) => Object.fromEntries(
+                tracks.map((t) => [t.id, { lyricLine: `letra ${t.id}`, clipStartMs: 1000, titleHint: `pista ${t.id}` }]),
+            ));
+            const res = await request(app).post('/api/session/create').set('Cookie', cookie).send({ ...validPayload, mode: 'clues', count: 2 });
+            expect(res.status).toBe(200);
+            const data = prismaMock.gameSession.create.mock.calls[0][0].data;
+            expect(data.mode).toBe('clues');
+            const t = data.tracks.create[0];
+            expect(t).toMatchObject({ lyricLine: `letra ${t.trackId}`, clipStartMs: 1000, titleHint: `pista ${t.trackId}` });
         });
     });
 

@@ -33,6 +33,7 @@ model GameSession {
   ownerId     String
   owner       User     @relation("SessionOwner", fields: [ownerId], references: [id])
   source      String   @default("custom")
+  mode        String   @default("classic") // "classic" | "clues"
   dailyDate   DateTime? @db.Date
   tracks SessionTrack[]
   games  Game[]
@@ -52,6 +53,10 @@ model SessionTrack {
   name        String
   artists     String
   previewUrl  String?
+  // Modo pistas
+  lyricLine   String?
+  clipStartMs Int?
+  titleHint   String?
   albumJson   Json
   durationMs  Int
 }
