@@ -16,9 +16,17 @@ function normalize(text) {
     .trim();
 }
 
-// Palabras del título que delatarían la canción (se ignoran las muy cortas)
+// Palabras funcionales de 4+ letras que no delatan nada
+const STOPWORDS = new Set([
+  'para', 'como', 'pero', 'porque', 'cuando', 'donde', 'sobre', 'entre', 'hasta', 'desde',
+  'hacia', 'sino', 'tras', 'todo', 'toda', 'todos', 'todas', 'esta', 'este', 'esto', 'estos', 'estas',
+  'with', 'from', 'that', 'this', 'your', 'into', 'over', 'when', 'what', 'there', 'their', 'they',
+  'have', 'been', 'will', 'just', 'than', 'then', 'about', 'upon', 'onto',
+]);
+
+// Palabras del título que delatarían la canción (se ignoran las cortas y las funcionales)
 function significantWords(title) {
-  return normalize(cleanTitle(title)).split(' ').filter((w) => w.length >= 4);
+  return normalize(cleanTitle(title)).split(' ').filter((w) => w.length >= 4 && !STOPWORDS.has(w));
 }
 
 module.exports = { cleanTitle, normalize, significantWords };

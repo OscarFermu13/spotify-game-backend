@@ -19,7 +19,8 @@ describe('normalize / significantWords', () => {
     });
 
     it('ignora palabras cortas', () => {
-        expect(significantWords('Licencia para matar')).toEqual(['licencia', 'para', 'matar']);
+        expect(significantWords('Licencia para matar')).toEqual(['licencia', 'matar']);
+        expect(significantWords('Living with your ghost')).toEqual(['living', 'ghost']);
         expect(significantWords('La vie en rose')).toEqual(['rose']);
     });
 });
