@@ -1,9 +1,9 @@
 const Anthropic = require('@anthropic-ai/sdk');
 const { z } = require('zod');
-const { betaZodOutputFormat } = require('@anthropic-ai/sdk/helpers/beta/zod');
+const { zodOutputFormat } = require('@anthropic-ai/sdk/helpers/zod');
 const { cleanTitle } = require('../utils/titles');
 
-const MODEL = 'claude-opus-5-5';
+const MODEL = 'claude-haiku-5-5';
 
 const HintsSchema = z.object({
   hints: z.array(z.object({
@@ -37,12 +37,11 @@ async function generateTitleHints(tracks) {
   const input = tracks.map((t) => ({ id: t.id, title: cleanTitle(t.name), artist: t.artists }));
 
   try {
-    const response = await getClient().beta.messages.parse({
+    // Haiku 5.5 no tiene fallback en el servidor: si rechaza, se salta la pista
+    const response = await getClient().messages.parse({
       model: MODEL,
       max_tokens: 4000,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { effort: 'low', format: betaZodOutputFormat(HintsSchema) },
+      output_config: { effort: 'low', format: zodOutputFormat(HintsSchema) },
       system: SYSTEM,
       messages: [{ role: 'user', content: JSON.stringify(input) }],
     });

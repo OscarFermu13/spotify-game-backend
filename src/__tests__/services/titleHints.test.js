@@ -5,7 +5,7 @@ jest.mock('@anthropic-ai/sdk', () => {
     class AuthenticationError extends APIError {}
     class RateLimitError extends APIError {}
     class Anthropic {
-        constructor() { this.beta = { messages: { parse: mockParse } }; }
+        constructor() { this.messages = { parse: mockParse }; }
     }
     Object.assign(Anthropic, { APIError, AuthenticationError, RateLimitError });
     return Anthropic;
@@ -32,8 +32,8 @@ describe('generateTitleHints', () => {
 
         expect(hints).toEqual({ t1: 'Permiso para asesinar', t2: 'Una chica de la calle' });
         const params = mockParse.mock.calls[0][0];
-        expect(params.model).toBe('claude-opus-5-5');
-        expect(params.fallbacks).toBe('default');
+        expect(params.model).toBe('claude-haiku-5-5');
+        expect(params.output_config.effort).toBe('low');
         expect(JSON.parse(params.messages[0].content)[0]).toEqual({ id: 't1', title: 'Licencia para matar', artist: 'Artista' });
     });
 
