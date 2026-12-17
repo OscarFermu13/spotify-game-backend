@@ -8,13 +8,18 @@ const { FRONTEND_URL } = require('../config');
 const prisma = require('../prisma/client');
 
 const MODES = ['classic', 'clues'];
+const MAX_CLIP_SEC = 30;
 
 // ── POST /api/session/create ─────────────────────────────────────────────────
 async function createSession(req, res) {
   try {
-    const { playlistUrl, isPublic = true, count = 5, penalty, mode = 'classic' } = req.body;
+    const { playlistUrl, isPublic = true, count = 5, penalty, mode = 'classic', clipShortSec = 5, clipLongSec = 10 } = req.body;
     if (!MODES.includes(mode)) {
       return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, `mode must be one of: ${MODES.join(', ')}`);
+    }
+    const isClipLength = (n) => Number.isInteger(n) && n >= 1 && n <= MAX_CLIP_SEC;
+    if (!isClipLength(clipShortSec) || !isClipLength(clipLongSec) || clipShortSec >= clipLongSec) {
+      return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, `clipShortSec and clipLongSec must be integers between 1 and ${MAX_CLIP_SEC}, and clipShortSec must be the smaller one`);
     }
     if (!playlistUrl) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Missing playlistUrl');
 
@@ -44,7 +49,7 @@ async function createSession(req, res) {
     if (!tracks.length) return sendError(res, 400, ERROR_CODES.INVALID_PAYLOAD, 'Playlist without tracks');
 
     const selected = fisherYatesShuffle([...tracks]).slice(0, parsedCount);
-    const clues = mode === 'clues' ? await buildClues(selected) : {};
+    const clues = mode === 'clues' ? await buildClues(selected, clipLongSec * 1000) : {};
 
     const session = await prisma.gameSession.create({
       data: {
@@ -53,6 +58,8 @@ async function createSession(req, res) {
         ownerId: req.user.id,
         penalty: parsedPenalty,
         mode,
+        clipShortSec,
+        clipLongSec,
         tracks: {
           create: selected.map((t, idx) => ({
             order: idx,
@@ -101,6 +108,8 @@ async function getSession(req, res) {
       tracks: session.tracks,
       source: session.source,
       mode: session.mode || 'classic',
+      clipShortSec: session.clipShortSec,
+      clipLongSec: session.clipLongSec,
     });
   } catch (e) {
     console.error('getSession error:', e.message);

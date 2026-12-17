@@ -70,16 +70,17 @@ function pickLyricLine(lines, title, random = Math.random) {
 }
 
 /**
- * Dónde empiezan los fragmentos de 5 s y 10 s: en una línea cantada a partir del
+ * Dónde empiezan los fragmentos: en una línea cantada a partir del
  * 30 % de la canción (para que haya voz), distinta de la línea de la pista.
- * Sin letra sincronizada, al 35 % de la duración.
+ * Sin letra sincronizada, al 35 % de la duración. Siempre deja sitio para el
+ * fragmento más largo (longClipMs) más 2 s de margen.
  */
-function pickClipStart(lines, durationMs, lyricLine) {
-  const fallback = Math.round((durationMs || 0) * 0.35);
+function pickClipStart(lines, durationMs, lyricLine, longClipMs = 10_000) {
+  const to = Math.max(0, (durationMs || 0) - longClipMs - 2000);
+  const fallback = Math.min(to, Math.round((durationMs || 0) * 0.35));
   const synced = (lines || []).filter((l) => l.ms != null);
   if (!synced.length || !durationMs) return fallback;
   const from = durationMs * 0.3;
-  const to = durationMs - 12_000; // que quepa el fragmento de 10 s
   const line = synced.find((l) => l.ms >= from && l.ms <= to && l.text !== lyricLine?.text);
   return line ? Math.max(0, line.ms - 300) : fallback;
 }
