@@ -5,6 +5,21 @@ const { cleanTitle, normalize, significantWords } = require('../utils/titles');
 const LRCLIB = 'https://lrclib.net/api';
 const HEADERS = { 'User-Agent': 'MelodIQ/1.0 (music guessing game)' };
 const TIMEOUT_MS = 8000;
+const MAX_RETRIES = 5;
+
+/** GET a LRCLIB. Si limita las peticiones (429), espera lo que indique Retry-After y reintenta. */
+async function lrclibGet(path, params) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await axios.get(`${LRCLIB}${path}`, { params, headers: HEADERS, timeout: TIMEOUT_MS });
+    } catch (err) {
+      if (err.response?.status !== 429 || attempt >= MAX_RETRIES) throw err;
+      const seconds = Number(err.response.headers?.['retry-after'] ?? 1);
+      const waitMs = Number.isFinite(seconds) ? Math.min(seconds, 5) * 1000 : 1000;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+}
 
 function parseSynced(synced) {
   if (!synced) return [];
@@ -23,20 +38,12 @@ async function fetchLyrics({ name, artists, durationMs }) {
 
   let record = null;
   try {
-    const { data } = await axios.get(`${LRCLIB}/get`, {
-      params: { track_name: trackName, artist_name: artistName, ...(duration ? { duration } : {}) },
-      headers: HEADERS,
-      timeout: TIMEOUT_MS,
-    });
+    const { data } = await lrclibGet('/get', { track_name: trackName, artist_name: artistName, ...(duration ? { duration } : {}) });
     record = data;
   } catch (err) {
     if (err.response?.status !== 404) throw err;
     // Búsqueda más laxa: la duración o el álbum no coinciden exactamente
-    const { data } = await axios.get(`${LRCLIB}/search`, {
-      params: { track_name: trackName, artist_name: artistName },
-      headers: HEADERS,
-      timeout: TIMEOUT_MS,
-    });
+    const { data } = await lrclibGet('/search', { track_name: trackName, artist_name: artistName });
     const candidates = (data || []).filter((r) => r.plainLyrics || r.syncedLyrics);
     record = candidates.sort((a, b) => Math.abs((a.duration || 0) - duration) - Math.abs((b.duration || 0) - duration))[0] || null;
   }

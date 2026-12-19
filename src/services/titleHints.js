@@ -5,6 +5,9 @@ const { cleanTitle, normalize, significantWords } = require('../utils/titles');
 
 const MODEL = 'claude-haiku-5-5';
 
+// Con muchas canciones, una sola petición tardaría demasiado y podría cortarse
+const BATCH_SIZE = 10;
+
 const HintsSchema = z.object({
   hints: z.array(z.object({
     id: z.string(),
@@ -69,11 +72,16 @@ async function requestHints(input, feedback) {
 /**
  * Títulos dichos con otras palabras, en el mismo idioma: { [trackId]: hint }.
  * Las pistas que repiten palabras del título se piden otra vez (una sola vez);
- * si siguen fallando se descartan. Si la API falla, devuelve {} y el juego se
- * salta esa pista.
+ * si siguen fallando se descartan. Se piden en grupos en paralelo: si uno falla,
+ * el juego se salta esa pista sólo en las canciones de ese grupo.
  */
 async function generateTitleHints(tracks) {
-  if (!tracks.length) return {};
+  const batches = [];
+  for (let i = 0; i < tracks.length; i += BATCH_SIZE) batches.push(tracks.slice(i, i + BATCH_SIZE));
+  return Object.assign({}, ...await Promise.all(batches.map(hintsForBatch)));
+}
+
+async function hintsForBatch(tracks) {
   const input = tracks.map((t) => ({ id: t.id, title: cleanTitle(t.name), artist: t.artists }));
   const titleOf = Object.fromEntries(input.map((t) => [t.id, t.title]));
 

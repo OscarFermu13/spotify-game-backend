@@ -88,6 +88,24 @@ describe('generateTitleHints', () => {
         console.error.mockRestore();
     });
 
+    it('pide las pistas en grupos de 10; si uno falla conserva los demás', async () => {
+        jest.spyOn(console, 'error').mockImplementation(() => {});
+        const many = Array.from({ length: 25 }, (_, i) => ({ id: `t${i}`, name: `Roxanne ${i}`, artists: 'X' }));
+        mockParse.mockImplementation(async ({ messages }) => {
+            const input = JSON.parse(messages[0].content);
+            if (input[0].id === 't10') throw new Error('respuesta cortada');
+            return { stop_reason: 'end_turn', parsed_output: { hints: input.map((t) => ({ id: t.id, hint: 'A street girl' })) } };
+        });
+
+        const hints = await generateTitleHints(many);
+
+        expect(mockParse).toHaveBeenCalledTimes(3);
+        expect(Object.keys(hints)).toHaveLength(15);
+        expect(hints).toHaveProperty('t24');
+        expect(hints).not.toHaveProperty('t10');
+        console.error.mockRestore();
+    });
+
     it('no llama a la API sin canciones', async () => {
         expect(await generateTitleHints([])).toEqual({});
         expect(mockParse).not.toHaveBeenCalled();
