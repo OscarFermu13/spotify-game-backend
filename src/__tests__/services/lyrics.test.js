@@ -82,6 +82,21 @@ describe('fetchLyrics', () => {
         expect((await fetchLyrics(track)).lines).toEqual([{ ms: null, text: 'Uno' }, { ms: null, text: 'Dos' }]);
     });
 
+    it('con 429 espera lo que indica Retry-After y reintenta', async () => {
+        axios.get
+            .mockRejectedValueOnce({ response: { status: 429, headers: { 'retry-after': '0' } } })
+            .mockResolvedValueOnce({ data: { plainLyrics: 'Uno' } });
+        expect((await fetchLyrics(track)).lines).toEqual([{ ms: null, text: 'Uno' }]);
+        expect(axios.get).toHaveBeenCalledTimes(2);
+    });
+
+    it('con 429 continuos acaba fallando', async () => {
+        const limited = { response: { status: 429, headers: { 'retry-after': '0' } } };
+        for (let i = 0; i < 6; i++) axios.get.mockRejectedValueOnce(limited);
+        await expect(fetchLyrics(track)).rejects.toBe(limited);
+        expect(axios.get).toHaveBeenCalledTimes(6);
+    });
+
     it('con 404 hace una búsqueda y elige la duración más parecida', async () => {
         axios.get
             .mockRejectedValueOnce({ response: { status: 404 } })
